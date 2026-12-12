@@ -1,0 +1,74 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using WCtrlDcsBiosBridge.Aircrafts;
+using Xunit;
+
+namespace WCtrlDcsBiosBridge.Tests;
+
+public class PacedCommandQueueTests
+{
+    private static async Task WaitUntil(Func<bool> condition)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(5);
+        while (!condition() && DateTime.UtcNow < deadline) await Task.Delay(5);
+        Assert.True(condition());
+    }
+
+    [Fact]
+    public async Task CommandsToOneControlGoOutInOrderAndSpacedOut()
+    {
+        var sent = new ConcurrentQueue<(string Value, long At)>();
+        using var queue = new PacedCommandQueue((_, v) => sent.Enqueue((v, Stopwatch.GetTimestamp())), TimeSpan.FromMilliseconds(60));
+
+        queue.Replace([("K", "1"), ("K", "2"), ("K", "3")]);
+        await WaitUntil(() => sent.Count == 3);
+
+        var all = sent.ToArray();
+        Assert.Equal(["1", "2", "3"], all.Select(s => s.Value));
+        Assert.True(Stopwatch.GetElapsedTime(all[0].At, all[2].At) >= TimeSpan.FromMilliseconds(110));
+    }
+
+    [Fact]
+    public async Task DifferentControlsTurnTogether()
+    {
+        var sent = new ConcurrentQueue<(string Control, long At)>();
+        using var queue = new PacedCommandQueue((c, _) => sent.Enqueue((c, Stopwatch.GetTimestamp())), TimeSpan.FromMilliseconds(300));
+
+        queue.Replace([("A", "INC"), ("A", "INC"), ("B", "DEC"), ("B", "DEC"), ("C", "INC")]);
+        await WaitUntil(() => sent.Count == 5);
+
+        var all = sent.ToArray();
+        // Two rounds of 300 ms, not five.
+        Assert.True(Stopwatch.GetElapsedTime(all[0].At, all[^1].At) < TimeSpan.FromMilliseconds(550));
+        Assert.Equal(["A", "B", "C"], all.Take(3).Select(s => s.Control).Order());
+    }
+
+    [Fact]
+    public async Task ANewTargetDropsWhatWasNotSentYet()
+    {
+        var sent = new ConcurrentQueue<string>();
+        using var queue = new PacedCommandQueue((c, v) => sent.Enqueue(c + v), TimeSpan.FromMilliseconds(500));
+
+        queue.Replace([("A", "1"), ("A", "2"), ("A", "3")]);
+        await WaitUntil(() => sent.Count == 1);
+        queue.Replace([("A", "9")]);
+        await WaitUntil(() => sent.Count == 2);
+        await Task.Delay(700);
+
+        Assert.Equal(["A1", "A9"], sent);
+    }
+
+    [Fact]
+    public async Task NothingIsSentOnceDisposed()
+    {
+        var sent = new ConcurrentQueue<string>();
+        var queue = new PacedCommandQueue((c, _) => sent.Enqueue(c), TimeSpan.FromMilliseconds(300));
+
+        queue.Replace([("A", "INC"), ("A", "INC")]);
+        await WaitUntil(() => sent.Count == 1);
+        queue.Dispose();
+        await Task.Delay(500);
+
+        Assert.Equal(["A"], sent);
+    }
+}
