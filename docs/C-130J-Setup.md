@@ -54,6 +54,31 @@ panels. Every lamp the module declares — MSG, FAIL, DSPY and OFSET on each CNI
 annunciators, and the rest of the 126 — is offered in **LED mapping**, to bind to whichever
 LED you like. The EXEC annunciator is the exception, and has its own section below.
 
+## PAP3 lamps
+
+A PAP3's legends are a 737's, so the bridge lights each one from the nearest C-130J lamp out of
+the box. Any of them can be rebound in LED mapping, where the row shows its default.
+
+| PAP3 | C-130J lamp | DCS-BIOS control |
+|---|---|---|
+| SPEED | IAS mode | `PLT_AP_MODE_IAS_L` |
+| LVL CHG | SEL mode | `PLT_AP_MODE_SEL_L` |
+| HDG SEL | HDG mode | `PLT_AP_MODE_HDG_L` |
+| LNAV | NAV mode | `PLT_AP_MODE_NAV_L` |
+| VOR LOC | HUD CAT2 | `PLT_HUD_CAT2_ON` |
+| APP | APPR mode | `PLT_AP_MODE_APPR_L` |
+| ALT HOLD | ALT mode | `PLT_AP_MODE_ALT_L` |
+| V/S | VS mode | `PLT_AP_MODE_VS_L` |
+| CMD A | Master warning | `PLT_REF_MODE_MASTER_WARNING_L` |
+| CWS A | GO ARND | `PLT_MODE_ANNUNCIATOR_GO_ARND` |
+| CMD B | Master caution | `PLT_REF_MODE_MASTER_CAUTION_L` |
+| CWS B | CAPS mode | `PLT_AP_MODE_CAPS_L` |
+| A/T ARM | A/T mode | `PLT_AP_MODE_AT_L` |
+| FD (L) | HUD visual mode | `PLT_HUD_VIS_ON` |
+| FD (R) | HUD uncage | `PLT_HUD_UNCG_ON` |
+
+N1 and VNAV stay dark. The layout is the one Furlow shared on the ED forum.
+
 ## The EXEC lamp
 
 The CDU's **EXEC** annunciator follows the CNI-MU's EXEC light, from the DCS-BIOS control

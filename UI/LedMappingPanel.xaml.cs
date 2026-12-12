@@ -377,7 +377,7 @@ public sealed partial class LedMappingPanel : UserControl
     {
         var info = family == LedDeviceFamily.Mcdu
             ? (LedCatalog.ParseMcduLed(led.Id) is McduLed mcduLed ? defaults.For(mcduLed) : LedDefaultInfo.None)
-            : (led.Signal is FlightDeckSignal signal ? defaults.For(signal) : LedDefaultInfo.None);
+            : (led.Signal is FlightDeckSignal signal ? defaults.For(signal) : defaults.For(family, led.Id));
 
         if (info.Describe() is { } controls)
             return Strings.Format("LedMappingBuiltInFormat", controls);

@@ -535,6 +535,9 @@ internal abstract class AircraftListener : IDcsBiosListener, IDisposable
 
         foreach (var led in defaults.McduLeds)
             TryRegisterDefault(led.Control, v => SetDefaultCduLed(led.Led, v != 0));
+
+        foreach (var led in defaults.PanelLeds)
+            TryRegisterDefault(led.Control, v => FlightDeck.SetDefaultLed(led.Device, led.Led, v != 0));
     }
 
     /// <summary>

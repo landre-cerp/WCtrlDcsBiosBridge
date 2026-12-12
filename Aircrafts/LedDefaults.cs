@@ -56,6 +56,14 @@ public sealed record SignalDefault(FlightDeckSignal Signal, IReadOnlyList<string
 public sealed record McduLedDefault(McduLed Led, string Control);
 
 /// <summary>
+/// A frontpanel LED this aircraft drives straight from one DCS-BIOS control, for the legends
+/// that have no <see cref="FlightDeckSignal"/> — a PAP3's autopilot modes mean nothing to an
+/// A-10C, but a C-130J has a lamp for most of them. Lit when the control is non-zero.
+/// </summary>
+/// <param name="Led">The LED id, as listed by <see cref="LedCatalog.For"/>.</param>
+public sealed record PanelLedDefault(LedDeviceFamily Device, string Led, string Control);
+
+/// <summary>
 /// What the editor shows for a LED nobody has bound: the control it already follows, or a note
 /// naming what the code works it out from. Both null means the LED is idle on this aircraft.
 /// </summary>
@@ -95,6 +103,8 @@ public sealed class AircraftLedDefaults
 
     public IReadOnlyList<McduLedDefault> McduLeds { get; init; } = Array.Empty<McduLedDefault>();
 
+    public IReadOnlyList<PanelLedDefault> PanelLeds { get; init; } = Array.Empty<PanelLedDefault>();
+
     /// <summary>
     /// Signals the listener derives in code because no single control expresses them — an OR of
     /// three lights, a bitfield off a raw register. The value names what it is worked out from.
@@ -126,6 +136,14 @@ public sealed class AircraftLedDefaults
         return ComputedMcduLeds.TryGetValue(led, out var from)
             ? LedDefaultInfo.Computed(from)
             : LedDefaultInfo.None;
+    }
+
+    public LedDefaultInfo For(LedDeviceFamily family, string ledId)
+    {
+        var direct = PanelLeds.FirstOrDefault(l =>
+            l.Device == family && string.Equals(l.Led, ledId, StringComparison.OrdinalIgnoreCase));
+
+        return direct != null ? LedDefaultInfo.From(direct.Control) : LedDefaultInfo.None;
     }
 }
 
@@ -268,6 +286,29 @@ public static class LedDefaults
                 new McduLedDefault(McduLed.Fail, "PLT_REF_MODE_MASTER_CAUTION_L"),
                 new McduLedDefault(McduLed.Exec, "PLT_CNI_EXEC_LED"),
                 new McduLedDefault(McduLed.Rdy, "PLT_CNI_EXEC_LED"),
+            },
+
+            // The PAP3's legends are a 737's, so most map onto the nearest C-130J mode light by
+            // role rather than name; the ones without a counterpart carry the warning lamps.
+            // Layout shared by Furlow on the ED forum ("Winwing MCDU, can it be used in DCS for
+            // other aircraft", page 12).
+            PanelLeds = new[]
+            {
+                new PanelLedDefault(LedDeviceFamily.Pap3, "Speed",   "PLT_AP_MODE_IAS_L"),
+                new PanelLedDefault(LedDeviceFamily.Pap3, "LvlChg",  "PLT_AP_MODE_SEL_L"),
+                new PanelLedDefault(LedDeviceFamily.Pap3, "HdgSel",  "PLT_AP_MODE_HDG_L"),
+                new PanelLedDefault(LedDeviceFamily.Pap3, "Lnav",    "PLT_AP_MODE_NAV_L"),
+                new PanelLedDefault(LedDeviceFamily.Pap3, "VorLoc",  "PLT_HUD_CAT2_ON"),
+                new PanelLedDefault(LedDeviceFamily.Pap3, "App",     "PLT_AP_MODE_APPR_L"),
+                new PanelLedDefault(LedDeviceFamily.Pap3, "AltHold", "PLT_AP_MODE_ALT_L"),
+                new PanelLedDefault(LedDeviceFamily.Pap3, "Vs",      "PLT_AP_MODE_VS_L"),
+                new PanelLedDefault(LedDeviceFamily.Pap3, "CmdA",    "PLT_REF_MODE_MASTER_WARNING_L"),
+                new PanelLedDefault(LedDeviceFamily.Pap3, "CwsA",    "PLT_MODE_ANNUNCIATOR_GO_ARND"),
+                new PanelLedDefault(LedDeviceFamily.Pap3, "CmdB",    "PLT_REF_MODE_MASTER_CAUTION_L"),
+                new PanelLedDefault(LedDeviceFamily.Pap3, "CwsB",    "PLT_AP_MODE_CAPS_L"),
+                new PanelLedDefault(LedDeviceFamily.Pap3, "AtArm",   "PLT_AP_MODE_AT_L"),
+                new PanelLedDefault(LedDeviceFamily.Pap3, "FdL",     "PLT_HUD_VIS_ON"),
+                new PanelLedDefault(LedDeviceFamily.Pap3, "FdR",     "PLT_HUD_UNCG_ON"),
             },
         },
 
