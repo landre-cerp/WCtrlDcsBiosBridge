@@ -249,6 +249,11 @@ public class BridgeManager : IDisposable
         finally
         {
             IsLoopActive = false;
+
+            // The loop is the only thread that applies device commands. Run what is left so a
+            // caller awaiting a removal is released: with the contexts gone there is nothing to
+            // detach, and the commands return early.
+            DrainDeviceCommands();
         }
     }
 
@@ -415,11 +420,23 @@ public class BridgeManager : IDisposable
     /// <summary>
     /// Queues removal of a device that was unplugged. Thread-safe.
     /// </summary>
-    public void RemoveDevice(DeviceIdentifier deviceId)
+    /// <returns>
+    /// A task that completes once the bridge no longer touches the device: its listener is
+    /// stopped (any render tick in flight has finished) or its frontpanel hub replaced. Only
+    /// then may the caller dispose of the device. It also completes if the bridge stops first.
+    /// </returns>
+    public Task RemoveDevice(DeviceIdentifier deviceId)
     {
-        if (deviceId == null || _disposed) return;
-        _deviceCommands.Enqueue(() => ApplyRemoveDevice(deviceId));
+        if (deviceId == null || _disposed) return Task.CompletedTask;
+
+        var applied = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _deviceCommands.Enqueue(() =>
+        {
+            try { ApplyRemoveDevice(deviceId); }
+            finally { applied.TrySetResult(); }
+        });
         SignalDeviceChange();
+        return applied.Task;
     }
 
     /// <summary>Returns a task that completes when a device command is queued.</summary>

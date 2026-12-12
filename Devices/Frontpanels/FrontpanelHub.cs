@@ -106,6 +106,7 @@ public class FrontpanelHub : IDisposable
             }
 
             _model = null;
+            foreach (var renderer in _renderers) renderer.OnDetach();
         }
     }
 
@@ -115,6 +116,12 @@ public class FrontpanelHub : IDisposable
     internal void Attach(FlightDeckState model)
     {
         _model = model ?? throw new ArgumentNullException(nameof(model));
+        foreach (var renderer in _renderers)
+        {
+            renderer.OnDetach();
+            renderer.OnAttach(model);
+        }
+
         if (_renderers.Count > 0)
         {
             InitializeDevices();
@@ -217,6 +224,19 @@ public class FrontpanelHub : IDisposable
         _disposed = true;
 
         _renderTimer.Stop();
+
+        // A stopped timer can still have a tick running. Wait it out, and leave no model for a
+        // late one to render: once Dispose returns, this hub no longer writes to the panels, so
+        // a removed one can be disposed of safely.
+        lock (_renderLock)
+        {
+            _model = null;
+
+            // The panels outlive this hub (a rebuild hands them to the next one), so their key
+            // events must be let go of or each key would be handled once per hub ever built.
+            foreach (var renderer in _renderers) renderer.OnDetach();
+        }
+
         _renderTimer.Dispose();
         GC.SuppressFinalize(this);
     }

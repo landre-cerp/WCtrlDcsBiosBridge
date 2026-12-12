@@ -197,7 +197,7 @@ public partial class MainWindow : Window, IDisposable, INotifyPropertyChanged
 
         _deviceWatcher = new DeviceWatcher();
         _deviceWatcher.DeviceArrived += id => DispatcherQueue.TryEnqueue(() => _ = OnDeviceArrivedAsync(id));
-        _deviceWatcher.DeviceRemoved += id => DispatcherQueue.TryEnqueue(() => OnDeviceRemoved(id));
+        _deviceWatcher.DeviceRemoved += id => DispatcherQueue.TryEnqueue(() => _ = OnDeviceRemovedAsync(id));
         _deviceWatcher.Start();
     }
 
@@ -239,22 +239,35 @@ public partial class MainWindow : Window, IDisposable, INotifyPropertyChanged
         }
     }
 
-    private void OnDeviceRemoved(DeviceIdentifier deviceId)
+    /// <summary>
+    /// How long a removal waits for the bridge to let go of the device before disposing of it
+    /// anyway. The bridge applies it on its next loop turn, which is normally immediate.
+    /// </summary>
+    private static readonly TimeSpan BridgeReleaseTimeout = TimeSpan.FromSeconds(3);
+
+    private async Task OnDeviceRemovedAsync(DeviceIdentifier deviceId)
     {
         var info = devices.FirstOrDefault(d => d.DeviceId.Equals(deviceId));
         if (info == null) return;
 
-        if (bridgeManager?.IsLoopActive == true)
-            bridgeManager.RemoveDevice(deviceId);
-
+        // Out of the list first, so a replug arriving while we wait below is taken as new.
         devices.Remove(info);
         RemoveDeviceCard(deviceId);
+        UpdateStartButtonState();
+        ShowStatus(Strings.Format("Status_DisconnectedFormat", info.DisplayName), false);
+
+        // The bridge's listeners and frontpanel hub keep writing to the device until the
+        // removal is applied on the bridge loop. Disposing of it before that closes the USB
+        // stream under a render tick still using it.
+        if (bridgeManager?.IsLoopActive == true)
+        {
+            var released = bridgeManager.RemoveDevice(deviceId);
+            if (await Task.WhenAny(released, Task.Delay(BridgeReleaseTimeout)) != released)
+                Logger.Warn($"Bridge did not release {info.DisplayName} in time; disposing of it anyway");
+        }
 
         try { info.Dispose(); }
         catch (Exception ex) { Logger.Warn(ex, "Error disposing removed device"); }
-
-        UpdateStartButtonState();
-        ShowStatus(Strings.Format("Status_DisconnectedFormat", info.DisplayName), false);
     }
 
     private void BuildDeviceUI()

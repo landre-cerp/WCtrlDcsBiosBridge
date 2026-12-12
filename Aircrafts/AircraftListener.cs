@@ -201,38 +201,42 @@ internal abstract class AircraftListener : IDcsBiosListener, IDisposable
         _UpdateCounterDCSBIOSOutput = DCSBIOSOutput.GetUpdateCounter();
 
         _DisplayCDUTimer = new(_TICK_DISPLAY);
-        _DisplayCDUTimer.Elapsed += (_, _) =>
-        {
-            // A render tick must never crash the app. When a device is unplugged its
-            // USB stream dies (and is disposed on hot-removal), so Render can throw on
-            // this timer thread until the listener is stopped — swallow and log it.
-            try
-            {
-                var c = cdu;
-                if (c != null)
-                {
-                    c.Render(pages[_currentPage]);
-                }
-            }
-            catch (Exception ex)
-            {
-                App.Logger.Error(ex, "CDU render tick failed");
-            }
-        };
+        _DisplayCDUTimer.Elapsed += (_, _) => RunTick(_displayTickGate, c => c.Render(pages[_currentPage]), "CDU render tick failed");
 
         _LedCDUTimer = new(_TICK_LEDS);
-        _LedCDUTimer.Elapsed += (_, _) =>
+        _LedCDUTimer.Elapsed += (_, _) => RunTick(_ledTickGate, c => c.RenderLeds(), "CDU LED tick failed");
+    }
+
+    // One gate per timer. System.Timers.Timer fires on the thread pool whether or not the last
+    // tick returned, and a screen frame or a font upload can outlast the interval, so without a
+    // gate ticks pile up behind the CDU lock. Stop() also takes both gates: a timer stopped can
+    // still have a tick running, which would otherwise paint after the cleanup.
+    private readonly object _displayTickGate = new();
+    private readonly object _ledTickGate = new();
+
+    /// <summary>
+    /// Runs one timer tick, unless the previous one is still running (it is skipped, not queued:
+    /// the next tick renders the latest state anyway). <see cref="cdu"/> is read under the gate,
+    /// so a tick that starts after <see cref="Stop"/> finds it null and does nothing.
+    /// </summary>
+    private void RunTick(object gate, Action<AircraftCduContext> render, string failure)
+    {
+        if (!Monitor.TryEnter(gate)) return;
+        try
         {
-            // Same reasoning as the display tick: an unplugged device must not crash the app.
-            try
-            {
-                cdu?.RenderLeds();
-            }
-            catch (Exception ex)
-            {
-                App.Logger.Error(ex, "CDU LED tick failed");
-            }
-        };
+            var c = cdu;
+            if (c != null) render(c);
+        }
+        catch (Exception ex)
+        {
+            // A tick must never crash the app. A device unplugged mid-frame throws here until
+            // the bridge has stopped this listener.
+            App.Logger.Error(ex, failure);
+        }
+        finally
+        {
+            Monitor.Exit(gate);
+        }
     }
 
     /// <summary>
@@ -365,11 +369,19 @@ internal abstract class AircraftListener : IDcsBiosListener, IDisposable
 
     public void Stop()
     {
-        var capturedCdu = cdu;
-        cdu = null;
-
         _DisplayCDUTimer.Stop();
         _LedCDUTimer.Stop();
+
+        // Wait out a tick already running, then make sure no later one finds the CDU: once
+        // Stop returns nothing of this listener writes to the device, so the caller may clean
+        // it up, hand it to the next aircraft, or dispose of it.
+        AircraftCduContext? capturedCdu;
+        lock (_displayTickGate)
+        lock (_ledTickGate)
+        {
+            capturedCdu = cdu;
+            cdu = null;
+        }
 
         BIOSEventHandler.DetachConnectionListener(this);
         BIOSEventHandler.DetachDataListener(this);
