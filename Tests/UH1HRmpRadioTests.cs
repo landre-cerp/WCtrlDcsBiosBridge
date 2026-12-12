@@ -649,6 +649,76 @@ public class UH1HRmpRadioTests
         Assert.Equal(string.Empty, panel.Standby);
     }
 
+    private static (UH1H_State State, RadioPanelState Panel, UH1H_RmpRadio Radio, List<(int Steps, string[] Knobs)> Paced)
+        CreateUhf(Func<long> nowMs)
+    {
+        var paced = new List<(int Steps, string[] Knobs)>();
+        var state = new UH1H_State
+        {
+            IntMode = Uhf,
+            UhfFunction = UHFFunctionDial.TR,
+            UhfMode = UHFModeDial.MANUAL,
+            UhfFreq = "251.000",
+        };
+        var panel = new RadioPanelState();
+        var radio = new UH1H_RmpRadio(state, panel, (_, _) => { }, (_, _) => { },
+            (commands, knobs) => paced.Add((commands.Count, knobs)), nowMs);
+        radio.Refresh();
+        return (state, panel, radio, paced);
+    }
+
+    [Fact]
+    public void ASecondSwapWaitsForTheKnobsToArrive()
+    {
+        long now = 0;
+        var (state, panel, radio, paced) = CreateUhf(() => now);
+        panel.Press(RadioPanelKey.CoarseUp);
+        panel.Press(RadioPanelKey.Swap);                     // 251 -> 252
+        panel.Press(RadioPanelKey.CoarseUp);                 // standby 252, cockpit still says 251
+
+        panel.Press(RadioPanelKey.Swap);
+        Assert.Single(paced);
+
+        state.UhfFreq = "252.000";
+        radio.Refresh();
+        panel.Press(RadioPanelKey.CoarseUp);
+        panel.Press(RadioPanelKey.Swap);
+        Assert.Equal(2, paced.Count);
+    }
+
+    [Fact]
+    public void SwapStopsWaitingForKnobsThatNeverArrive()
+    {
+        long now = 0;
+        var (_, panel, _, paced) = CreateUhf(() => now);
+        panel.Press(RadioPanelKey.CoarseUp);
+        panel.Press(RadioPanelKey.Swap);
+        panel.Press(RadioPanelKey.CoarseUp);
+
+        now = 10_000;
+        panel.Press(RadioPanelKey.Swap);
+
+        Assert.Equal(2, paced.Count);
+    }
+
+    [Fact]
+    public void SwappingToTheReportedFrequencyDropsTheStepsLeft()
+    {
+        long now = 0;
+        var (state, panel, radio, paced) = CreateUhf(() => now);
+        panel.Press(RadioPanelKey.CoarseUp);
+        panel.Press(RadioPanelKey.CoarseUp);
+        panel.Press(RadioPanelKey.Swap);                     // on the way to 253
+        state.UhfFreq = "252.000";
+        radio.Refresh();
+
+        panel.Press(RadioPanelKey.Sync);
+        panel.Press(RadioPanelKey.Swap);
+
+        Assert.Equal(0, paced[^1].Steps);
+        Assert.Equal(new[] { "UHF_10MHZ", "UHF_1MHZ", "UHF_50KHZ" }, paced[^1].Knobs);
+    }
+
     [Fact]
     public void KeysDoNothingWhenNoRadioIsSelected()
     {

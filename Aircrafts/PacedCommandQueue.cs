@@ -27,6 +27,9 @@ internal sealed class PacedCommandQueue : IDisposable
         public string Control { get; } = control;
         public Queue<string> Pending { get; } = new();
         public long LastSent { get; set; } = long.MinValue;
+
+        /// <summary>Moves on each time the lane is emptied, voiding a command already picked up.</summary>
+        public int Generation { get; set; }
     }
 
     /// <param name="send">Sends one command: the control id and its argument.</param>
@@ -38,18 +41,26 @@ internal sealed class PacedCommandQueue : IDisposable
     }
 
     /// <summary>
-    /// Sends <paramref name="commands"/>, dropping whatever an earlier call had not sent yet: a
-    /// new target replaces the old one rather than adding to it. A control that sent a command
-    /// a moment ago still waits out its interval.
+    /// Sends <paramref name="commands"/>, dropping whatever an earlier call had not sent yet to
+    /// the same controls, and to those of <paramref name="alsoDrop"/>: a new target replaces the
+    /// old one rather than adding to it, and leaves other controls turning. A control that sent
+    /// a command a moment ago still waits out its interval.
     /// </summary>
-    public void Replace(IEnumerable<(string Control, string Value)> commands)
+    public void Replace(IEnumerable<(string Control, string Value)> commands, params string[] alsoDrop)
     {
+        var next = commands.ToList();
+
         lock (_gate)
         {
             if (_disposed) return;
 
-            foreach (var lane in _lanes) lane.Pending.Clear();
-            foreach (var (control, value) in commands)
+            foreach (var lane in _lanes)
+            {
+                if (alsoDrop.Contains(lane.Control) || next.Any(c => c.Control == lane.Control))
+                    Empty(lane);
+            }
+
+            foreach (var (control, value) in next)
             {
                 var lane = _lanes.Find(l => l.Control == control);
                 if (lane == null) _lanes.Add(lane = new Lane(control));
@@ -69,7 +80,7 @@ internal sealed class PacedCommandQueue : IDisposable
 
         while (true)
         {
-            var due = new List<(string Control, string Value)>();
+            var due = new List<(Lane Lane, int Generation, string Value)>();
             long? wait = null;
 
             lock (_gate)
@@ -82,7 +93,7 @@ internal sealed class PacedCommandQueue : IDisposable
                     var ready = lane.LastSent == long.MinValue ? now : lane.LastSent + interval;
                     if (ready <= now)
                     {
-                        due.Add((lane.Control, lane.Pending.Dequeue()));
+                        due.Add((lane, lane.Generation, lane.Pending.Dequeue()));
                         lane.LastSent = now;
                         if (lane.Pending.Count > 0) wait = Math.Min(wait ?? interval, interval);
                     }
@@ -99,16 +110,23 @@ internal sealed class PacedCommandQueue : IDisposable
                 }
             }
 
-            foreach (var (control, value) in due)
+            foreach (var (lane, generation, value) in due)
             {
-                try
+                // Under the lock, so that once Replace or Dispose has returned nothing it
+                // dropped goes out. The send only queues a line for DCS-BIOS.
+                lock (_gate)
                 {
-                    _send(control, value);
-                }
-                catch (Exception ex)
-                {
-                    // One failed send must not strand the rest, nor end the pump with _pumping set.
-                    App.Logger.Error(ex, $"Sending {control} {value} failed");
+                    if (_disposed || lane.Generation != generation) continue;
+
+                    try
+                    {
+                        _send(lane.Control, value);
+                    }
+                    catch (Exception ex)
+                    {
+                        // One failed send must not strand the rest, nor end the pump with _pumping set.
+                        App.Logger.Error(ex, $"Sending {lane.Control} {value} failed");
+                    }
                 }
             }
 
@@ -123,7 +141,13 @@ internal sealed class PacedCommandQueue : IDisposable
         lock (_gate)
         {
             _disposed = true;
-            foreach (var lane in _lanes) lane.Pending.Clear();
+            foreach (var lane in _lanes) Empty(lane);
         }
+    }
+
+    private static void Empty(Lane lane)
+    {
+        lane.Pending.Clear();
+        lane.Generation++;
     }
 }

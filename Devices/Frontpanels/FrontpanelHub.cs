@@ -229,7 +229,13 @@ public class FrontpanelHub : IDisposable
         // late one to render: once Dispose returns, this hub no longer writes to the panels, so
         // a removed one can be disposed of safely.
         lock (_renderLock)
+        {
             _model = null;
+
+            // The panels outlive this hub (a rebuild hands them to the next one), so their key
+            // events must be let go of or each key would be handled once per hub ever built.
+            foreach (var renderer in _renderers) renderer.OnDetach();
+        }
 
         _renderTimer.Dispose();
         GC.SuppressFinalize(this);

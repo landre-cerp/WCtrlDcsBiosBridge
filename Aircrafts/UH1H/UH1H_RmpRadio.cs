@@ -72,10 +72,20 @@ internal sealed class UH1H_RmpRadio
     private readonly RadioPanelState _panel;
 
     private readonly Action<string, string> _send;
-    private readonly Action<IReadOnlyList<(string Control, string Value)>> _sendPaced;
+    private readonly Action<IReadOnlyList<(string Control, string Value)>, string[]> _sendPaced;
     private readonly Action<FlightDeckSignal, bool> _setSignal;
 
     private readonly Dictionary<UH1HRadio, int> _standbyKhz = new();
+
+    // A UHF or VHF NAV swap whose knobs may still be turning: where it is heading (null once
+    // cancelled) and when to stop waiting for the cockpit to say so. The longest swap takes two
+    // seconds; the margin covers the report coming back.
+    private readonly Dictionary<UH1HRadio, (int? Target, long Deadline)> _turning = new();
+    private const long SwapSettleMs = 4_000;
+    private const long CancelSettleMs = 500;
+
+    private static readonly string[] UhfKnobs = ["UHF_10MHZ", "UHF_1MHZ", "UHF_50KHZ"];
+    private static readonly string[] NavKnobs = ["VHFNAV_MHZ", "VHFNAV_KHZ"];
 
     // The UHF's standby channel while its mode dial is on PRESET, 1-20. Null follows the active one.
     private int? _standbyPreset;
@@ -96,7 +106,8 @@ internal sealed class UH1H_RmpRadio
     /// Lights the panel's key LEDs: which communication radio is selected, the ADF or the NAV.
     /// </param>
     /// <param name="sendPaced">
-    /// Sends knob steps spaced out, replacing any not sent yet (see <see cref="PacedCommandQueue"/>).
+    /// Sends knob steps spaced out, replacing any not sent yet to the same radio's knobs, which
+    /// are given alongside (see <see cref="PacedCommandQueue.Replace"/>).
     /// Defaults to sending them all at once through <paramref name="send"/>.
     /// </param>
     /// <param name="nowMs">A millisecond clock, to tell a fast turn of a ring from a slow one.</param>
@@ -105,14 +116,14 @@ internal sealed class UH1H_RmpRadio
         RadioPanelState panel,
         Action<string, string> send,
         Action<FlightDeckSignal, bool> setSignal,
-        Action<IReadOnlyList<(string Control, string Value)>>? sendPaced = null,
+        Action<IReadOnlyList<(string Control, string Value)>, string[]>? sendPaced = null,
         Func<long>? nowMs = null)
     {
         _nowMs = nowMs ?? (() => Environment.TickCount64);
         _state = state;
         _panel = panel;
         _send = send;
-        _sendPaced = sendPaced ?? (commands => { foreach (var (c, v) in commands) send(c, v); });
+        _sendPaced = sendPaced ?? ((commands, _) => { foreach (var (c, v) in commands) send(c, v); });
         _setSignal = setSignal;
         _panel.KeyHandler = OnKey;
     }
@@ -137,6 +148,10 @@ internal sealed class UH1H_RmpRadio
 
     private void RefreshLocked()
     {
+        // Notice a swap arriving as it arrives: a later turn of the cockpit knob must not make
+        // it look unfinished again.
+        foreach (var turning in _turning.Keys.ToList()) StillTurning(turning, ActiveKhz(turning));
+
         if (_mode == UH1HPanelMode.Adf)
         {
             if (_pendingAdfBand == (int)_state.adfBand) _pendingAdfBand = null;
@@ -372,28 +387,51 @@ internal sealed class UH1H_RmpRadio
         }
     }
 
+    private bool StillTurning(UH1HRadio radio, int? activeKhz)
+    {
+        if (!_turning.TryGetValue(radio, out var turning)) return false;
+
+        var arrived = turning.Target is int target && target == activeKhz;
+        if (!arrived && _nowMs() < turning.Deadline) return true;
+
+        _turning.Remove(radio);
+        return false;
+    }
+
     /// <summary>
     /// Sets the radio to the standby and keeps what it was on as the new standby. Does nothing
     /// when the radio is off: its frequency is unknown, and there is nothing to keep as the
     /// standby.
     /// </summary>
+    /// <remarks>
+    /// While the knobs of an earlier swap are still turning, the frequency the cockpit reports
+    /// is one they have already left, so steps cannot be counted from it: SWAP waits. Except
+    /// when the standby is that very frequency (knob push, then SWAP): the steps left are
+    /// dropped and the radio stays about where it is.
+    /// </remarks>
     private void Swap(UH1HRadio radio, Band band, int? activeKhz)
     {
         if (activeKhz is not int active) return;
 
         var target = StandbyKhz(radio, activeKhz) ?? active;
-        _standbyKhz[radio] = Snap(band, active);
-        if (target == active) return;
 
-        if (radio == UH1HRadio.Uhf)
+        if (StillTurning(radio, active))
         {
-            StepUhfDials(active, target);
+            if (target != active) return;
+
+            _sendPaced([], radio == UH1HRadio.Uhf ? UhfKnobs : NavKnobs);
+            _turning[radio] = (null, _nowMs() + CancelSettleMs);
             return;
         }
 
-        if (radio == UH1HRadio.Nav)
+        _standbyKhz[radio] = Snap(band, active);
+        if (target == active) return;
+
+        if (radio is UH1HRadio.Uhf or UH1HRadio.Nav)
         {
-            StepNavDials(active, target);
+            _turning[radio] = (target, _nowMs() + SwapSettleMs);
+            if (radio == UH1HRadio.Uhf) StepUhfDials(active, target);
+            else StepNavDials(active, target);
             return;
         }
 
@@ -410,7 +448,7 @@ internal sealed class UH1H_RmpRadio
         var steps = new List<(string Control, string Value)>();
         AddSteps(steps, "VHFNAV_MHZ", targetKhz / 1_000 - activeKhz / 1_000, 20);
         AddSteps(steps, "VHFNAV_KHZ", (targetKhz % 1_000 - activeKhz % 1_000) / NavBand.StepKhz, 20);
-        _sendPaced(steps);
+        _sendPaced(steps, NavKnobs);
     }
 
     /// <summary>
@@ -441,7 +479,7 @@ internal sealed class UH1H_RmpRadio
         AddSteps(steps, "UHF_10MHZ", targetKhz / 10_000 - activeKhz / 10_000, 20);
         AddSteps(steps, "UHF_1MHZ", targetKhz / 1_000 % 10 - activeKhz / 1_000 % 10, 10);
         AddSteps(steps, "UHF_50KHZ", (targetKhz % 1_000 - activeKhz % 1_000) / UhfBand.StepKhz, 20);
-        _sendPaced(steps);
+        _sendPaced(steps, UhfKnobs);
     }
 
     private static string ControlOf(UH1HRadio radio) => radio switch

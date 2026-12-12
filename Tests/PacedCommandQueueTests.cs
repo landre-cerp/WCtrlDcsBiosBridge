@@ -65,6 +65,43 @@ public class PacedCommandQueueTests
     }
 
     [Fact]
+    public async Task ACommandAlreadyPickedUpIsDroppedByDispose()
+    {
+        var sent = new ConcurrentQueue<string>();
+        PacedCommandQueue? queue = null;
+        queue = new PacedCommandQueue((c, _) =>
+        {
+            sent.Enqueue(c);
+            queue!.Dispose();
+        }, TimeSpan.FromMilliseconds(100));
+
+        // Both controls are due in the same round.
+        queue.Replace([("A", "INC"), ("B", "INC")]);
+        await WaitUntil(() => sent.Count >= 1);
+        await Task.Delay(400);
+
+        Assert.Equal(["A"], sent);
+    }
+
+    [Fact]
+    public async Task ReplacingOneControlLeavesTheOthersTurning()
+    {
+        var sent = new ConcurrentQueue<string>();
+        PacedCommandQueue? queue = null;
+        queue = new PacedCommandQueue((c, v) =>
+        {
+            sent.Enqueue(c + v);
+            if (c + v == "A1") queue!.Replace([("B", "9")]);
+        }, TimeSpan.FromMilliseconds(100));
+        using var owned = queue;
+
+        queue.Replace([("A", "1"), ("A", "2")]);
+        await WaitUntil(() => sent.Count >= 3);
+
+        Assert.Equal(["A1", "A2", "B9"], sent.Order());
+    }
+
+    [Fact]
     public async Task NothingIsSentOnceDisposed()
     {
         var sent = new ConcurrentQueue<string>();
