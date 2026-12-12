@@ -77,7 +77,7 @@ the box. Any of them can be rebound in LED mapping, where the row shows its defa
 | FD (L) | HUD visual mode | `PLT_HUD_VIS_ON` |
 | FD (R) | HUD uncage | `PLT_HUD_UNCG_ON` |
 
-N1 and VNAV stay dark. The layout is the one Furlow shared on the ED forum.
+N1 and VNAV stay dark. The layout is the one Furlow shared on the ED forum. With lighting management disabled, the bridge leaves every PAP3 lamp to SimApp Pro.
 
 ## The EXEC lamp
 
