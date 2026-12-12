@@ -47,13 +47,19 @@ public class PacedCommandQueueTests
     public async Task ANewTargetDropsWhatWasNotSentYet()
     {
         var sent = new ConcurrentQueue<string>();
-        using var queue = new PacedCommandQueue((c, v) => sent.Enqueue(c + v), TimeSpan.FromMilliseconds(500));
+        // The new target arrives from inside the first send, so the second command cannot slip
+        // out first however late a slow machine lets this test run.
+        PacedCommandQueue? queue = null;
+        queue = new PacedCommandQueue((c, v) =>
+        {
+            sent.Enqueue(c + v);
+            if (v == "1") queue!.Replace([("A", "9")]);
+        }, TimeSpan.FromMilliseconds(100));
+        using var owned = queue;
 
         queue.Replace([("A", "1"), ("A", "2"), ("A", "3")]);
-        await WaitUntil(() => sent.Count == 1);
-        queue.Replace([("A", "9")]);
-        await WaitUntil(() => sent.Count == 2);
-        await Task.Delay(700);
+        await WaitUntil(() => sent.Count >= 2);
+        await Task.Delay(400);
 
         Assert.Equal(["A1", "A9"], sent);
     }
@@ -62,11 +68,16 @@ public class PacedCommandQueueTests
     public async Task NothingIsSentOnceDisposed()
     {
         var sent = new ConcurrentQueue<string>();
-        var queue = new PacedCommandQueue((c, _) => sent.Enqueue(c), TimeSpan.FromMilliseconds(300));
+        // Disposed from inside the first send, before the second can be due.
+        PacedCommandQueue? queue = null;
+        queue = new PacedCommandQueue((c, _) =>
+        {
+            sent.Enqueue(c);
+            queue!.Dispose();
+        }, TimeSpan.FromMilliseconds(100));
 
         queue.Replace([("A", "INC"), ("A", "INC")]);
-        await WaitUntil(() => sent.Count == 1);
-        queue.Dispose();
+        await WaitUntil(() => sent.Count >= 1);
         await Task.Delay(500);
 
         Assert.Equal(["A"], sent);
