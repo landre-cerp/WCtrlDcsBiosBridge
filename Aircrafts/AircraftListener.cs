@@ -536,14 +536,6 @@ internal abstract class AircraftListener : IDcsBiosListener, IDisposable
         foreach (var led in defaults.McduLeds)
             TryRegisterDefault(led.Control, v => SetDefaultCduLed(led.Led, v != 0));
 
-        // These light legends the panel would otherwise leave dark, which is lighting like the
-        // user's own bindings: SimApp Pro owns the panels when lighting management is off.
-        if (defaults.PanelLeds.Count > 0 && options.DisableLightingManagement)
-        {
-            App.Logger.Info($"{defaults.PanelLeds.Count} built-in panel LED(s) skipped: lighting management is disabled");
-            return;
-        }
-
         foreach (var led in defaults.PanelLeds)
             TryRegisterDefault(led.Control, v => FlightDeck.SetDefaultLed(led.Device, led.Led, v != 0));
     }
