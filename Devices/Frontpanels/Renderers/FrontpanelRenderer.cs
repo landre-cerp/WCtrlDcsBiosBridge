@@ -74,6 +74,7 @@ internal abstract class FrontpanelRenderer
     {
         var catalog = LedCatalog.For(family);
         var hasUserLeds = model.HasUserLeds;
+        var hasDefaultLeds = model.HasDefaultLeds;
         ulong mask = 0;
 
         for (var i = 0; i < catalog.Count; i++)
@@ -82,6 +83,9 @@ internal abstract class FrontpanelRenderer
             if (led.Set == null) continue;
 
             var on = led.Signal is FlightDeckSignal signal && (model.GetSignal(signal) ?? false);
+
+            // A legend with no signal can still have a control the aircraft binds it to.
+            if (hasDefaultLeds && model.TryGetDefaultLed(family, led.Id, out var builtIn)) on = builtIn;
 
             // The user's binding is applied last, so it wins on the LEDs they bound and leaves
             // every other one to the behaviour the aircraft gives it.

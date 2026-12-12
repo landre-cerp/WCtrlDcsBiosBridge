@@ -3,6 +3,7 @@ using WCtrlDcsBiosBridge.Devices.Frontpanels;
 using WCtrlDcsBiosBridge.Devices.Frontpanels.Renderers;
 using WwDevicesDotNet;
 using WwDevicesDotNet.Winctrl.Agp32;
+using WwDevicesDotNet.Winctrl.Pap3;
 using Xunit;
 
 namespace WCtrlDcsBiosBridge.Tests;
@@ -233,6 +234,54 @@ public class LedDefaultsTests
 
         // Gear1Down was taken over and forced off; the nose light keeps its built-in behaviour.
         Assert.Equal(new[] { "Gear2Down", "TerrOnNdOn" }, LitAgp32(leds));
+    }
+
+    [Fact]
+    public void EveryPanelDefaultNamesARealLedOnce()
+    {
+        foreach (var descriptor in Aircraft)
+        {
+            var defaults = LedDefaults.For(descriptor);
+            foreach (var led in defaults.PanelLeds)
+            {
+                Assert.True(LedCatalog.Find(led.Device, led.Led) is { Signal: null },
+                    $"{descriptor.DisplayName} binds {led.Device}/{led.Led}, which is not a signal-less LED");
+                Assert.False(string.IsNullOrWhiteSpace(led.Control));
+            }
+
+            var slots = defaults.PanelLeds.Select(l => (l.Device, l.Led.ToUpperInvariant())).ToList();
+            Assert.Equal(slots.Count, slots.Distinct().Count());
+        }
+    }
+
+    [Fact]
+    public void TheC130JDrivesThePap3ModeLights()
+    {
+        var defaults = LedDefaults.ForDisplayName("C-130J");
+
+        Assert.Equal("PLT_AP_MODE_IAS_L", defaults.For(LedDeviceFamily.Pap3, "Speed").Describe());
+        Assert.Equal("PLT_AP_MODE_HDG_L", defaults.For(LedDeviceFamily.Pap3, "HdgSel").Describe());
+        Assert.Equal("PLT_REF_MODE_MASTER_CAUTION_L", defaults.For(LedDeviceFamily.Pap3, "CmdB").Describe());
+
+        // N1 and VNAV have no C-130J counterpart and stay unbound.
+        Assert.False(defaults.For(LedDeviceFamily.Pap3, "N1").Exists);
+        Assert.False(defaults.For(LedDeviceFamily.Pap3, "Vnav").Exists);
+    }
+
+    [Fact]
+    public void ADefaultPanelLedLightsAndAUserBindingOverridesIt()
+    {
+        var model = new FlightDeckState();
+        model.SetDefaultLed(LedDeviceFamily.Pap3, "HdgSel", true);
+        model.SetDefaultLed(LedDeviceFamily.Pap3, "AltHold", true);
+        model.SetUserLed(LedDeviceFamily.Pap3, "AltHold", false);
+
+        var leds = new Pap3Leds();
+        new TestRenderer().Build(model, leds, LedDeviceFamily.Pap3);
+
+        Assert.True(leds.HdgSel);
+        Assert.False(leds.AltHold);
+        Assert.False(leds.Speed);
     }
 
     [Fact]

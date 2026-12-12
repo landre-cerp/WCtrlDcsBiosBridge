@@ -535,6 +535,9 @@ internal abstract class AircraftListener : IDcsBiosListener, IDisposable
 
         foreach (var led in defaults.McduLeds)
             TryRegisterDefault(led.Control, v => SetDefaultCduLed(led.Led, v != 0));
+
+        foreach (var led in defaults.PanelLeds)
+            TryRegisterDefault(led.Control, v => FlightDeck.SetDefaultLed(led.Device, led.Led, v != 0));
     }
 
     /// <summary>
@@ -564,13 +567,6 @@ internal abstract class AircraftListener : IDcsBiosListener, IDisposable
     {
         var bindings = LedMappingStore.ForAircraft(descriptor.DisplayName);
         if (bindings.Count == 0) return;
-
-        // User LEDs are lighting like any other: SimApp Pro users own the panels.
-        if (options.DisableLightingManagement)
-        {
-            App.Logger.Info($"{bindings.Count} user LED binding(s) skipped: lighting management is disabled");
-            return;
-        }
 
         foreach (var binding in bindings)
         {

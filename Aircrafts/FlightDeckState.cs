@@ -33,6 +33,21 @@ internal class FlightDeckState
     /// <summary>Whether any user binding writes here, so renderers can skip the overlay.</summary>
     public bool HasUserLeds => !_userLeds.IsEmpty;
 
+    // The aircraft's own bindings for legends that have no semantic signal (see
+    // PanelLedDefault): kept apart from the user's so a user binding always wins over them.
+    private readonly ConcurrentDictionary<string, bool> _defaultLeds = new();
+
+    /// <summary>Records the state of a LED the aircraft drives by default.</summary>
+    public void SetDefaultLed(LedDeviceFamily family, string ledId, bool on) =>
+        _defaultLeds[UserLedKey(family, ledId)] = on;
+
+    /// <summary>Reads a LED the aircraft drives by default; false when it drives none.</summary>
+    public bool TryGetDefaultLed(LedDeviceFamily family, string ledId, out bool on) =>
+        _defaultLeds.TryGetValue(UserLedKey(family, ledId), out on);
+
+    /// <summary>Whether the aircraft drives any LED by default, so renderers can skip the lookup.</summary>
+    public bool HasDefaultLeds => !_defaultLeds.IsEmpty;
+
     /// <summary>
     /// Writes one of the LED signals by name, for the declared per-aircraft defaults. The
     /// properties below stay the way listeners and renderers read them; this is only the door

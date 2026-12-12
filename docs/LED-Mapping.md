@@ -43,9 +43,8 @@ One built-in can drive several LEDs: a single gear-in-transit warning lights the
 red UNLK triangles and the lever's red arrow together, which is why those four rows all name
 the same control.
 
-Turning on **Disable Lighting Management** (for SimApp Pro users) switches off your own
-bindings, so nothing this app does fights the software that owns your panel lighting. The
-built-in defaults are unaffected by that setting, as they always have been.
+**Disable Lighting Management** (for SimApp Pro users) only hands the panels' three
+backlights over to you: your bindings and the built-in defaults keep switching LEDs on and off.
 
 ## Panels and their LEDs
 
