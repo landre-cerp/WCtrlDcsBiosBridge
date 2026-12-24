@@ -62,15 +62,14 @@ internal sealed class M2000C_RmpRadio
     /// </summary>
     public static readonly TimeSpan KeyInterval = TimeSpan.FromMilliseconds(100);
 
-    // The keypad sequence takes a little over two seconds. SWAP waits for it: a second one would
-    // leave a key pressed and mix the digits of two frequencies.
-    private const long KeypadMs = 3_000;
-
-    // Steps of the keypad sequence that are not a key: one to wait, one resolved when its turn comes.
+    // Steps of the keypad sequence that are not a key: one to wait, one resolved when its turn comes,
+    // and one that ends it.
     private const string Pause = "PAUSE";
     private const string ClearOrLeaveConf = "CLEAR_OR_LEAVE_CONF";
+    private const string Done = "DONE";
 
-    // How long a channel asked for counts as the current one, when the cockpit has not answered.
+    // How long the last channel asked for counts as the current one. Its report does not end this
+    // early: a report that matches may be older than the request, after a quick turn back.
     private const long PresetSettleMs = 1_000;
 
     private static readonly string[] Digits =
@@ -89,11 +88,12 @@ internal sealed class M2000C_RmpRadio
     private readonly StandbyFrequencies<Radio> _standby = new(_ => VuhfBand);
 
     private Radio _shown = Radio.Vuhf;
-    private long _keypadBusyUntil = long.MinValue;
     private (int Preset, long Until)? _pendingPreset;
 
-    // Read by NextKey without the lock, on the thread that sends the keys.
+    // NextKey uses these without the lock, on the thread that sends the keys.
     private volatile bool _confSeen;
+    private volatile bool _typing;
+    private volatile string? _heldKey;
     private string _clearOrConfKey = "VHF_MEM_CLR";
 
     /// <param name="send">Sends a DCS-BIOS command: the control id and its argument.</param>
@@ -132,18 +132,35 @@ internal sealed class M2000C_RmpRadio
     /// </summary>
     public (string Control, string Value)? NextKey(string control, string value)
     {
-        if (control == Pause) return null;
-        if (control != ClearOrLeaveConf) return (control, value);
+        if (control == Done) _typing = false;
+        if (control is Pause or Done) return null;
 
-        // Chosen on the press, so that the release goes to the same key.
-        if (value == "1") _clearOrConfKey = _confSeen ? "VHF_CONF" : "VHF_MEM_CLR";
-        return (_clearOrConfKey, value);
+        if (control == ClearOrLeaveConf)
+        {
+            // Chosen on the press, so that the release goes to the same key.
+            if (value == "1") _clearOrConfKey = _confSeen ? "VHF_CONF" : "VHF_MEM_CLR";
+            control = _clearOrConfKey;
+        }
+
+        if (value == "1") _heldKey = control;
+        else if (value == "0") _heldKey = null;
+        return (control, value);
+    }
+
+    /// <summary>
+    /// Releases the key a sequence cut short has left pressed. Call once nothing more of the
+    /// sequence can go out.
+    /// </summary>
+    public void ReleaseHeldKey()
+    {
+        if (_heldKey is not { } key) return;
+        _heldKey = null;
+        _send(key, "0");
     }
 
     private void RefreshLocked()
     {
         if (_state.VuhfDisplay is { Length: >= 5 } text && text.All(char.IsAsciiDigit)) _confSeen = true;
-        if (_pendingPreset?.Preset == _state.UhfPreset) _pendingPreset = null;
 
         // The key of the radio shown stays lit when that radio is off: it is the selection.
         _setSignal(FlightDeckSignal.RadioSlot1, _shown == Radio.Vuhf);
@@ -254,8 +271,8 @@ internal sealed class M2000C_RmpRadio
 
     private void Swap(int? activeKhz)
     {
-        var now = _nowMs();
-        if (activeKhz is not int active || now < _keypadBusyUntil) return;
+        // A second sequence would drop the end of the first: a key left pressed, digits mixed.
+        if (activeKhz is not int active || _typing) return;
 
         var target = _standby.Get(Radio.Vuhf, active) ?? active;
         if (target == active) return;
@@ -269,7 +286,7 @@ internal sealed class M2000C_RmpRadio
         }
 
         _confSeen = false;
-        _keypadBusyUntil = now + KeypadMs;
+        _typing = true;
         _sendInOrder(TypeFrequency(target));
     }
 
@@ -296,6 +313,7 @@ internal sealed class M2000C_RmpRadio
         foreach (var digit in $"{khz / 10:00000}") Press(Digits[digit - '0']);
         Press("VHF_VLD_XFR");
         commands.Add(("VUHF_RADIO", RadioText.ThreeDecimals(khz)));
+        commands.Add((Done, ""));
         return commands;
     }
 

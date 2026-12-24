@@ -153,7 +153,7 @@ public class M2000CRmpRadioTests
     ];
 
     [Fact]
-    public void SwapWaitsForTheKeypad()
+    public void SwapWaitsForTheEndOfTheKeypadSequenceHoweverLate()
     {
         var rig = new Rig();
         rig.State.VuhfDisplay = "FF  0";
@@ -163,15 +163,40 @@ public class M2000CRmpRadioTests
         // The radio already reports the new frequency, but the sequence is not over.
         rig.State.VuhfFreq = "130.000";
         rig.State.VuhfDisplay = "FF 30";
-        rig.Now += 1_300;
+        rig.Now += 60_000;
         rig.Press(RadioPanelKey.Swap);
         Assert.Equal(typed, rig.Typed.Count);
         Assert.Empty(rig.Sent);
         Assert.Equal(("130.000", "129.000"), rig.Shown);
 
-        rig.Now += 2_000;
+        rig.Play();
         rig.Press(RadioPanelKey.Swap);
         Assert.Equal(new[] { ("VUHF_RADIO", "129.000") }, rig.Sent);
+    }
+
+    [Fact]
+    public void ASequenceCutShortReleasesTheKeyItHolds()
+    {
+        var rig = new Rig();
+        rig.Radio.ReleaseHeldKey();
+        Assert.Empty(rig.Sent);
+
+        rig.Radio.NextKey("CLEAR_OR_LEAVE_CONF", "1");
+        rig.Radio.ReleaseHeldKey();
+        rig.Radio.ReleaseHeldKey();
+        Assert.Equal(new[] { ("VHF_MEM_CLR", "0") }, rig.Sent);
+    }
+
+    [Fact]
+    public void AFinishedSequenceHoldsNoKey()
+    {
+        var rig = new Rig();
+        rig.State.VuhfDisplay = "FF  0";
+        rig.Press(RadioPanelKey.CoarseUp, RadioPanelKey.Swap);
+        rig.Play();
+        rig.Radio.ReleaseHeldKey();
+
+        Assert.Empty(rig.Sent);
     }
 
     [Fact]
@@ -295,6 +320,18 @@ public class M2000CRmpRadioTests
         rig.Press(RadioPanelKey.ShowComm2, RadioPanelKey.FineUp, RadioPanelKey.FineUp, RadioPanelKey.FineUp);
 
         Assert.Equal(new[] { "1", "2", "3" }, rig.Sent.Select(s => s.Value));
+    }
+
+    [Fact]
+    public void ALateReportDoesNotShiftTheChannelAfterAQuickTurnBack()
+    {
+        var rig = new Rig();
+        rig.Press(RadioPanelKey.ShowComm2, RadioPanelKey.FineUp, RadioPanelKey.FineDown);
+        rig.State.UhfPreset = 1;                             // the first detent, reported late
+        rig.Radio.Refresh();
+        rig.Press(RadioPanelKey.FineUp);
+
+        Assert.Equal(new[] { "1", "0", "1" }, rig.Sent.Select(s => s.Value));
     }
 
     [Fact]

@@ -117,6 +117,7 @@ internal class M2000C_Listener : AircraftListener
     private readonly List<CautionItem> _cautionBuffer = new(32);
 
     private PacedCommandQueue? _radioKeys;
+    private M2000C_RmpRadio? _rmpRadio;
 
     public M2000C_Listener(UserOptions options) : base(AircraftRegistry.M2000C, options)
     {
@@ -239,6 +240,7 @@ internal class M2000C_Listener : AircraftListener
             Send,
             commands => _radioKeys?.Replace(commands.Select(c => ("KEYPAD", $"{c.Control} {c.Value}"))),
             FlightDeck.SetSignal);
+        _rmpRadio = radio;
 
         // The queue paces each control on its own, and the keypad's keys must go out in order:
         // they all go through one lane, with the control in the value.
@@ -266,7 +268,12 @@ internal class M2000C_Listener : AircraftListener
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing) _radioKeys?.Dispose();
+        if (disposing)
+        {
+            // The queue first: once disposed it sends nothing more, not even a key's release.
+            _radioKeys?.Dispose();
+            _rmpRadio?.ReleaseHeldKey();
+        }
         base.Dispose(disposing);
     }
 
