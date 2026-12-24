@@ -1,10 +1,12 @@
-﻿using DCS_BIOS.EventArgs;
+﻿using DCS_BIOS;
+using DCS_BIOS.EventArgs;
 using WwDevicesDotNet;
 
 namespace WCtrlDcsBiosBridge.Aircrafts;
 
 internal partial class FA18C_Listener : AircraftListener
 {
+    private FA18C_RmpRadio? _rmpRadio;
     private const string IFEI_PAGE = "IFEI";
 
     uint _lightMode = 0; // 2=NVG, 1=NITE, 0=DAY
@@ -59,10 +61,37 @@ internal partial class FA18C_Listener : AircraftListener
         // Gear and flap lights are declared in LedDefaults.
 
         RegisterIfeiFrontPanelControls();
+        RegisterRadioPanel();
+    }
+
+    private void RegisterRadioPanel()
+    {
+        var comm1 = new FA18C_RadioState();
+        var comm2 = new FA18C_RadioState();
+        var panel = new RadioPanelState();
+        var radio = _rmpRadio = new FA18C_RmpRadio(
+            comm1,
+            comm2,
+            panel,
+            (control, value) => DCSBIOS.Send("FA18C_RMP", $"{control} {value}\n"),
+            FlightDeck.SetSignal);
+        FlightDeck.RadioPanel = panel;
+
+        void Watch(Action update) { update(); radio.Refresh(); }
+
+        RegisterStr("COMM1", v => Watch(() => comm1.Freq = v));
+        RegisterUInt("COMM1_CHANNEL_NUMERIC", v => Watch(() => comm1.Channel = (int)v));
+        RegisterStr("COMM2", v => Watch(() => comm2.Freq = v));
+        RegisterUInt("COMM2_CHANNEL_NUMERIC", v => Watch(() => comm2.Channel = (int)v));
+
+        RegisterLight("UFC_BRT", (ctrl, v) => panel.Brightness = (byte)(v * 255 / ctrl.MaxValue));
+
+        radio.Refresh();
     }
 
     protected override void Dispose(bool disposing)
     {
+        if (disposing) _rmpRadio?.Dispose();
         if (disposing && CduDevice != null)
         {
             CduDevice.KeyDown -= HandleKeyDown;

@@ -197,6 +197,12 @@ public static class LedDefaults
                 new SignalDefault(FlightDeckSignal.AutoBrkLoDecel, "FLP_LG_HALF_FLAPS_LT"),
                 new SignalDefault(FlightDeckSignal.AutoBrkMedDecel, "FLP_LG_FULL_FLAPS_LT"),
             },
+            // The RMP32's keys pick the radio shown: VHF1 is COMM 1, VHF2 COMM 2.
+            ComputedSignals = new Dictionary<FlightDeckSignal, string>
+            {
+                [FlightDeckSignal.RadioSlot1] = "RMP VHF1 key",
+                [FlightDeckSignal.RadioSlot2] = "RMP VHF2 key",
+            },
             McduLeds = new[]
             {
                 new McduLedDefault(McduLed.Fail, "MASTER_CAUTION_LT"),
