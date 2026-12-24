@@ -58,7 +58,8 @@ See each aircraft's page for specifics.
 
 **LEDs** are yours to assign: on the **LEDs** tab, bind any DCS-BIOS indicator of the aircraft
 you fly to any LED on your panels — the FCU/EFIS and PAP3 legends (AP1, CMD A, …) light up only
-this way. See [LED mapping](docs/LED-Mapping.md).
+this way, except on the C-130J, which lights the PAP3 out of the box.
+See [LED mapping](docs/LED-Mapping.md).
 
 ## Installation
 
@@ -135,7 +136,7 @@ Report issues [here](https://github.com/landre-cerp/WctrlDcsBiosBridge/issues), 
 ## Known Limitations
 
 - **Cursor behavior:** May appear erratic during waypoint entry (reflects DCS-BIOS data)
-- **CH-47F support:** Requires DCS-BIOS 0.11.6 or later
+- **CH-47F support:** Requires DCS-BIOS v0.11.7 or later
 - **Brightness sync:** May not perfectly match aircraft state
 
 ## Development

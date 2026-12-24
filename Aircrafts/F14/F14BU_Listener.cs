@@ -7,8 +7,7 @@ namespace WCtrlDcsBiosBridge.Aircrafts.F14;
 ///
 /// Everything comes off DCS-BIOS. The F-14 controls arrive through the base listener — the
 /// F-14 module lists "F-14BU" among its aircraft names as of v0.11.7 — and the CDNU through
-/// RIO_CDNU_LINE1..8, which that module has carried since 2026-09-08. No release has those
-/// eight yet, so the CDNU needs a nightly build dated 2026-09-11 or later; without them this
+/// RIO_CDNU_LINE1..8, which that module has carried since v0.11.8; without them this
 /// listener still gives the aircraft, and says on the page why the CDNU is empty.
 /// </summary>
 internal sealed class F14BU_Listener : F14_Listener
@@ -48,9 +47,9 @@ internal sealed class F14BU_Listener : F14_Listener
     /// decides what is drawn, and the stock font is full of mismatches. The double-headed
     /// vertical arrow lives under Delta, the block the cursor needs lives under the hexagon,
     /// and the underscore slot draws a cross. The diamond had no equivalent at all, so it is
-    /// drawn into the device's spare U+25A1 slot by the font generator.
+    /// drawn into the device's spare U+25A1 slot.
     ///
-    /// The five arrows are drawn by tools/f14bu-font/build-arrows.py rather than inherited from
+    /// The five arrows are drawn for this font rather than inherited from
     /// the A-10C, whose heads are wide enough that a left arrow and a right one are hard to tell
     /// apart at this size. The horizontal double-headed one cannot be filed under U+2194 at all:
     /// a glyph only reaches the panel when the device's packet map lists its character, and none
@@ -134,7 +133,7 @@ internal sealed class F14BU_Listener : F14_Listener
         {
             _cdnuAvailable = false;
             App.Logger.Warn(ex, "F-14B(U) CDNU page disabled: this DCS-BIOS does not declare " +
-                                "RIO_CDNU_LINE1..8. A nightly dated 2026-09-11 or later does.");
+                                "RIO_CDNU_LINE1..8. v0.11.8 or later does.");
         }
     }
 
@@ -199,7 +198,7 @@ internal sealed class F14BU_Listener : F14_Listener
         else
         {
             c.Line(4).Small().White().Write("").Centered("CDNU NOT IN DCS-BIOS");
-            c.Line(5).Small().White().Write("").Centered("NIGHTLY 2026-09-11 OR UP");
+            c.Line(5).Small().White().Write("").Centered("UPDATE TO V0.11.8 OR UP");
         }
     }
 }

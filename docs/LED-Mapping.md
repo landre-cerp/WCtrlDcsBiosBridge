@@ -7,8 +7,9 @@ Most aircraft already light some of them — the AGP32 gear lights, the CDU's ma
 Those are the **built-in** defaults, and you can see them: open the LEDs tab and each row
 shows the control it already follows, greyed out. Bind something of your own and it takes over
 that LED; clear the row and the built-in comes back. The FCU/EFIS and PAP3 legends start empty
-on every aircraft, because nothing in an A-10C means "AP1" — those light only once you say
-what they should follow.
+on most aircraft, because nothing in an A-10C means "AP1" — those light only once you say
+what they should follow. The C-130J is the exception: it lights most of the PAP3
+[out of the box](C-130J-Setup.md#pap3-lamps).
 
 A built-in can watch more than one control: the F-14B's gear warning lights when any of three
 OFF lights does, and shows as *PLT_GEAR_L_OFF_L +2*. A few are worked out in code instead —
