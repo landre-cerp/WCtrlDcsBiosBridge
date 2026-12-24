@@ -56,6 +56,8 @@ The **UH-1H** drives the RMP32 radio panel: the radio picked on the intercom sel
 its active and standby frequencies, the ADF and the VHF NAV. The **F-14B** and **F-14B(U)** drive
 it too: VHF1 shows the pilot's ARC-159 and VHF2 the RIO's ARC-182. The rings tune the standby
 frequency, or change the channel on PRESET, and the displays follow the radio's brightness knob.
+On the **M-2000C**, VHF1 shows and tunes the V/UHF radio, and VHF2 shows the UHF radio's channel
+and frequency, the rings changing the channel.
 See each aircraft's page for specifics.
 
 **LEDs** are yours to assign: on the **LEDs** tab, bind any DCS-BIOS indicator of the aircraft

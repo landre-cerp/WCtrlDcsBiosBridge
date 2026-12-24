@@ -212,7 +212,7 @@ public static class LedDefaults
             },
         },
 
-        // M-2000C — every LED comes off a raw lighting register, so none of them is one control.
+        // M-2000C — every cockpit LED comes off a raw lighting register, so none of them is one control.
         [27] = new AircraftLedDefaults
         {
             ComputedSignals = new Dictionary<FlightDeckSignal, string>
@@ -221,6 +221,8 @@ public static class LedDefaults
                 [FlightDeckSignal.GearNoseDown] = "gear configuration bits",
                 [FlightDeckSignal.GearRightDown] = "gear configuration bits",
                 [FlightDeckSignal.GearWarning] = "gear lever and configuration bits",
+                [FlightDeckSignal.RadioSlot1] = "RMP VHF1 key",
+                [FlightDeckSignal.RadioSlot2] = "RMP VHF2 key",
             },
             ComputedMcduLeds = new Dictionary<McduLed, string>
             {

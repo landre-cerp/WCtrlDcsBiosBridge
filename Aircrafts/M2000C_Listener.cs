@@ -1,3 +1,4 @@
+using DCS_BIOS;
 using DCS_BIOS.Serialized;
 using WwDevicesDotNet;
 using System;
@@ -115,6 +116,9 @@ internal class M2000C_Listener : AircraftListener
     // Reusable buffer to avoid allocations every frame
     private readonly List<CautionItem> _cautionBuffer = new(32);
 
+    private PacedCommandQueue? _radioKeys;
+    private M2000C_RmpRadio? _rmpRadio;
+
     public M2000C_Listener(UserOptions options) : base(AircraftRegistry.M2000C, options)
     {
     }
@@ -220,6 +224,57 @@ internal class M2000C_Listener : AircraftListener
             FlightDeck.ClockChrono = $"{minutes:D2}{seconds:D2}";
 
         });
+
+        RegisterRadioPanel();
+    }
+
+    private void RegisterRadioPanel()
+    {
+        void Send(string control, string value) => DCSBIOS.Send("M2000C_RMP", $"{control} {value}\n");
+
+        var state = new M2000C_RadioState();
+        var panel = new RadioPanelState();
+        var radio = new M2000C_RmpRadio(
+            state,
+            panel,
+            Send,
+            commands => _radioKeys?.Replace(commands.Select(c => ("KEYPAD", $"{c.Control} {c.Value}"))),
+            FlightDeck.SetSignal);
+        _rmpRadio = radio;
+
+        // The queue paces each control on its own, and the keypad's keys must go out in order:
+        // they all go through one lane, with the control in the value.
+        _radioKeys = new PacedCommandQueue(
+            (_, step) =>
+            {
+                var parts = step.Split(' ', 2);
+                if (radio.NextKey(parts[0], parts[1]) is var (control, value)) Send(control, value);
+            },
+            M2000C_RmpRadio.KeyInterval);
+        FlightDeck.RadioPanel = panel;
+
+        void Watch(Action update) { update(); radio.Refresh(); }
+
+        RegisterStr("VUHF_RADIO", v => Watch(() => state.VuhfFreq = v));
+        RegisterStr("VHF_FREQUENCY", v => Watch(() => state.VuhfDisplay = v));
+        RegisterUInt("VHF_MODE", v => Watch(() => state.VuhfMode = (int)v));
+
+        RegisterStr("UHF_RADIO", v => Watch(() => state.UhfFreq = v));
+        RegisterUInt("UHF_MODE_SW", v => Watch(() => state.UhfMode = (int)v));
+        RegisterUInt("UHF_PRESET_KNOB", v => Watch(() => state.UhfPreset = (int)v));
+
+        radio.Refresh();
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            // The queue first: once disposed it sends nothing more, not even a key's release.
+            _radioKeys?.Dispose();
+            _rmpRadio?.ReleaseHeldKey();
+        }
+        base.Dispose(disposing);
     }
 
     private string decodeSecondNeedle(uint data)
