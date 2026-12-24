@@ -45,8 +45,8 @@ Commit, push and open the pull request only when the user asks.
 
 - The pull request targets `main` and its description has `Closes #<n>` on a line of its own. That keyword is what links it to the issue and its card: `Refs #<n>` links nothing.
 - `Closes` also closes the issue on merge. If part of the issue is left, say what, and ask before opening: close it and open an issue for the rest, or use `Refs` and leave the card unlinked.
-- When the user opens the pull request themselves, give them the description with that line in it.
-- Then check the link, and correct the description if the issue is not listed:
+- When the user opens the pull request themselves, give them the description, with the line agreed on.
+- With `Closes`, then check the link, and correct the description if the issue is not listed. With `Refs`, an empty list is expected: leave it.
 
 ```
 gh pr view <pr> --json closingIssuesReferences --jq '.closingIssuesReferences[].number'
@@ -60,12 +60,12 @@ https://github.com/users/landre-cerp/projects/10 is private and for the maintain
 
 Moving the card of the issue being worked on to **In progress** needs no further approval. Ask before any other change to the board.
 
-Read the ids, never guess them. `item-list` returns 30 cards unless given a limit:
+Read the ids, never guess them. Match the card on the issue's full URL: the board can hold other repositories, whose numbers overlap. `item-list` returns 30 cards unless given a limit:
 
 ```
 gh project view 10 --owner landre-cerp --format json --jq .id
 gh project field-list 10 --owner landre-cerp --format json --jq '.fields[] | select(.name == "Status")'
-gh project item-list 10 --owner landre-cerp --limit 500 --format json --jq '.items[] | select(.content.number == <n>) | {id, status}'
+gh project item-list 10 --owner landre-cerp --limit 500 --format json --jq '.items[] | select(.content.url == "<issue url>") | {id, status}'
 gh project item-edit --project-id <project> --id <item> --field-id <Status field> --single-select-option-id <option>
 ```
 
