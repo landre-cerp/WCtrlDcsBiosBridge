@@ -53,7 +53,9 @@ Contributions: Smreki F15E , Mustang038 M200C, F16C Poussedebamboo, F18 Iefi pag
 The **A-10C** drives the full set (flight data, gear LEDs, and the chrono/UTC/ET clock on the AGP32).
 The **F-14B** drives the AGP32 gear lights and clock. The **OH-58D** drives the AGP32 UTC clock.
 The **UH-1H** drives the RMP32 radio panel: the radio picked on the intercom selector, with
-its active and standby frequencies, the ADF and the VHF NAV.
+its active and standby frequencies, the ADF and the VHF NAV. The **F-14B** and **F-14B(U)** drive
+it too: VHF1 shows the pilot's ARC-159 and VHF2 the RIO's ARC-182. The rings tune the standby
+frequency, or change the channel on PRESET, and the displays follow the radio's brightness knob.
 See each aircraft's page for specifics.
 
 **LEDs** are yours to assign: on the **LEDs** tab, bind any DCS-BIOS indicator of the aircraft

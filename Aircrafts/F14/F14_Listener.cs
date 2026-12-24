@@ -1,4 +1,5 @@
-﻿using WwDevicesDotNet;
+﻿using DCS_BIOS;
+using WwDevicesDotNet;
 
 namespace WCtrlDcsBiosBridge.Aircrafts.F14;
 
@@ -73,6 +74,40 @@ internal partial class F14_Listener : AircraftListener
         RegisterUInt("PLT_CLOCK_T",  (ctrl, v) => { _timerT  = ((int)(v * 12 / (ctrl.MaxValue + 1))).ToString("D2"); UpdateChrono(); });
         RegisterUInt("PLT_CLOCK_TM", (ctrl, v) => { _timerTm = ((int)(v * 60 / (ctrl.MaxValue + 1))).ToString("D2"); UpdateChrono(); });
         RegisterUInt("PLT_CLOCK_TS", (ctrl, v) => { _timerTs = ((int)(v * 60 / (ctrl.MaxValue + 1))).ToString("D2"); UpdateChrono(); });
+
+        RegisterRadioPanel();
+    }
+
+    // The RMP32 radio panel. It listens to the radios on its own: the CDU radio page's handlers
+    // only exist when a CDU does.
+    private void RegisterRadioPanel()
+    {
+        var state = new F14_RadioState();
+        var panel = new RadioPanelState();
+        var radio = new F14_RmpRadio(
+            state,
+            panel,
+            (control, value) => DCSBIOS.Send("F14_RMP", $"{control} {value}\n"),
+            FlightDeck.SetSignal);
+        FlightDeck.RadioPanel = panel;
+
+        void Watch(Action update) { update(); radio.Refresh(); }
+
+        RegisterStr("UHF_FREQ", v => Watch(() => state.UhfFreq = v));
+        RegisterStr("PLT_UHF_DISP", v => Watch(() => state.UhfOwnDisplay = v));
+        RegisterStr("PLT_UHF_REMOTE_DISP", v => Watch(() => state.UhfDisplay = v));
+        RegisterUInt("PLT_UHF1_FUNCTION", v => Watch(() => state.UhfFunction = (int)v));
+        RegisterUInt("PLT_UHF1_FREQ_MODE", v => Watch(() => state.UhfFreqMode = (int)v));
+
+        RegisterStr("VUHF_FREQ", v => Watch(() => state.VuhfFreq = v));
+        RegisterStr("RIO_VUHF_DISP", v => Watch(() => state.VuhfDisplay = v));
+        RegisterUInt("RIO_VUHF_MODE", v => Watch(() => state.VuhfMode = (int)v));
+        RegisterUInt("RIO_VUHF_FREQ_MODE", v => Watch(() => state.VuhfFreqMode = (int)v));
+
+        RegisterLight("PLT_UHF1_BRIGHTNESS", (ctrl, v) => Watch(() => state.UhfBrightness = (byte)(v * 255 / ctrl.MaxValue)));
+        RegisterLight("RIO_VUHF_BRIGHTNESS", (ctrl, v) => Watch(() => state.VuhfBrightness = (byte)(v * 255 / ctrl.MaxValue)));
+
+        radio.Refresh();
     }
 
     private void UpdateChrono()

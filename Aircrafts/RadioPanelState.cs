@@ -30,8 +30,18 @@ internal enum RadioPanelKey
     /// <summary>Toggle the navigation radio in place of the communication radio.</summary>
     ShowNav,
 
-    /// <summary>Back to the communication radio the aircraft's own selector points at.</summary>
-    ShowComm,
+    /// <summary>
+    /// The panel's first communication key (VHF1 on the RMP32). An aircraft with a radio selector
+    /// goes back to the radio it points at, whichever of the three keys is pressed; one without
+    /// shows the radio that key stands for.
+    /// </summary>
+    ShowComm1,
+
+    /// <summary>The second communication key (VHF2).</summary>
+    ShowComm2,
+
+    /// <summary>The third communication key (VHF3).</summary>
+    ShowComm3,
 }
 
 /// <summary>
@@ -44,6 +54,7 @@ internal sealed class RadioPanelState
     private readonly object _gate = new();
     private string _active = string.Empty;
     private string _standby = string.Empty;
+    private byte? _brightness;
 
     /// <summary>Receives the panel's keys. Set once by the listener when it starts.</summary>
     public Action<RadioPanelKey>? KeyHandler { get; set; }
@@ -56,6 +67,16 @@ internal sealed class RadioPanelState
     public string Standby
     {
         get { lock (_gate) return _standby; }
+    }
+
+    /// <summary>
+    /// Brightness of the displays, 0-255. Null when the aircraft does not drive it: the panel
+    /// then keeps the brightness its renderer gives it.
+    /// </summary>
+    public byte? Brightness
+    {
+        get { lock (_gate) return _brightness; }
+        set { lock (_gate) _brightness = value; }
     }
 
     /// <summary>Sets both displays. Empty blanks one.</summary>

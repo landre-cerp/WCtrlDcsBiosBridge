@@ -360,7 +360,7 @@ public class UH1HRmpRadioTests
         Assert.Empty(sent);
         Assert.Equal("443", panel.Active);
 
-        panel.Press(RadioPanelKey.ShowComm);                // the VHF AM standby was never touched
+        panel.Press(RadioPanelKey.ShowComm1);                // the VHF AM standby was never touched
         Assert.Equal("123.450", panel.Standby);
     }
 
@@ -436,7 +436,7 @@ public class UH1HRmpRadioTests
         radio.Refresh();
         panel.Press(RadioPanelKey.ShowAdf);
 
-        panel.Press(RadioPanelKey.ShowComm);
+        panel.Press(RadioPanelKey.ShowComm1);
 
         Assert.Equal("123.450", panel.Active);
     }
@@ -538,7 +538,7 @@ public class UH1HRmpRadioTests
         panel.Press(RadioPanelKey.ShowAdf);
         Assert.Equal((false, false, false, true), Keys(deck));
 
-        panel.Press(RadioPanelKey.ShowComm);
+        panel.Press(RadioPanelKey.ShowComm1);
         Assert.Equal((false, false, true, false), Keys(deck));
     }
 

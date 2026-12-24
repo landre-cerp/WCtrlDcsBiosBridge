@@ -17,8 +17,8 @@ Everything the plain F-14B shows, plus the CDNU:
 | RIO CAP | **PREV PAGE** | |
 | Radio / IFF | **NEXT PAGE** | |
 
-The gear lights and the clock reach the front panels too, same as on the F-14B, and LEDs bind
-like any other aircraft's — see [LED mapping](LED-Mapping.md).
+The gear lights, the clock and the two radios (on the RMP32) reach the front panels too, same as
+on the F-14B, and LEDs bind like any other aircraft's — see [LED mapping](LED-Mapping.md).
 
 All three keys are yours to change, in the **F-14B / F-14B(U)** section of the options.
 

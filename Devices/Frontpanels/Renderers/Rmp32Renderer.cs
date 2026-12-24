@@ -60,7 +60,9 @@ internal class Rmp32Renderer : FrontpanelRenderer
             Control.KnobPush => RadioPanelKey.Sync,
             Control.Adf => RadioPanelKey.ShowAdf,
             Control.Nav => RadioPanelKey.ShowNav,
-            Control.Vhf1 or Control.Vhf2 or Control.Vhf3 => RadioPanelKey.ShowComm,
+            Control.Vhf1 => RadioPanelKey.ShowComm1,
+            Control.Vhf2 => RadioPanelKey.ShowComm2,
+            Control.Vhf3 => RadioPanelKey.ShowComm3,
             _ => null,
         };
 
@@ -86,18 +88,28 @@ internal class Rmp32Renderer : FrontpanelRenderer
 
     private (string Active, string Standby)? _lastSent;
     private long _lastSentAt;
+    private long? _brightnessAppliedAt;
 
     public override void Invalidate()
     {
         base.Invalidate();
         _lastSent = null;
+        _brightnessAppliedAt = null;
     }
 
     public override void RenderDisplay(FlightDeckState model)
     {
-        ApplyBrightness(model);
-
+        var now = Environment.TickCount64;
         var panel = model.RadioPanel;
+
+        // Turning a brightness knob changes the value on every tick, so it is paced like the
+        // frames below. The value it stops on is always applied, one interval later at most.
+        if (_brightnessAppliedAt is not long at || now - at >= MinFrameInterval.TotalMilliseconds)
+        {
+            ApplyBrightness(model, lcdBacklight: panel?.Brightness);
+            _brightnessAppliedAt = now;
+        }
+
         var active = panel?.Active ?? string.Empty;
         var standby = panel?.Standby ?? string.Empty;
 
@@ -105,7 +117,6 @@ internal class Rmp32Renderer : FrontpanelRenderer
 
         // A change that comes too soon is not lost: the next tick still differs from what was
         // last sent, so the final value of a fast sweep always reaches the panel.
-        var now = Environment.TickCount64;
         if (_lastSent != null && now - _lastSentAt < MinFrameInterval.TotalMilliseconds) return;
 
         _state.ActiveDisplay = active;
