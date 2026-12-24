@@ -17,7 +17,7 @@ namespace WCtrlDcsBiosBridge.Tests;
 ///
 /// The second is the one nobody expects. The horizontal double-headed arrow was left blank for
 /// exactly that reason: it is U+2194 by rights, and U+2194 is not a slot, so it had to be drawn
-/// into a spare one instead (see tools/f14bu-font/build-arrows.py). A future symbol filed
+/// into a spare one instead. A future symbol filed
 /// under its proper Unicode name would fail the same way and just as quietly.
 ///
 /// The large set is what these check, because the CDNU rows are composed without Small(): eight

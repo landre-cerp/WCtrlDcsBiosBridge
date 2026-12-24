@@ -2,9 +2,8 @@
 
 DCS-BIOS carries the C-130J, but not its CNI-MU: the module declares every switch and lamp
 and not one line of the display. So the panel's lamps come off DCS-BIOS like any other
-aircraft's, while the CNI-MU pages come from the same export script the F-14B(U) uses, reading
-the display straight from the cockpit and sending it over UDP. Three steps, and if you already
-set up the F-14B(U) the first two are done.
+aircraft's, while the CNI-MU pages come from an export script that reads the display straight
+from the cockpit and sends it over UDP. Three steps.
 
 > **A DCS-BIOS with the C-130J module is required.** Update it if the app reports
 > `C-130J.json` missing at start-up.
@@ -49,10 +48,10 @@ Pages are recognised by the title they draw, so the CDU follows whatever the CNI
 page the app does not recognise leaves the screen as it was rather than drawing it against the
 wrong layout.
 
-The **lamps** now come from DCS-BIOS: the gear lights and the master caution on the front
-panels. Every lamp the module declares — MSG, FAIL, DSPY and OFSET on each CNI, the mode
-annunciators, and the rest of the 126 — is offered in **LED mapping**, to bind to whichever
-LED you like. The EXEC annunciator is the exception, and has its own section below.
+The **lamps** come from DCS-BIOS: out of the box, the gear lights on the AGP32, the master
+caution and EXEC on the CDU, and the PAP3 legends. Every lamp the module declares — MSG,
+FAIL, DSPY and OFSET on each CNI, the mode annunciators, and the rest of the 126 — is offered
+in **LED mapping**, to bind to whichever LED you like.
 
 ## PAP3 lamps
 
@@ -179,9 +178,11 @@ it at once, and none of the above would be needed. The DCS-BIOS project has aske
 
 ## If the page stays empty
 
-It reads `WAITING FOR CNI DATA` when the socket is up but nothing is arriving. Check that
-step 2 was applied to the `Export.lua` of the DCS install you actually fly, and that DCS has
-been restarted since.
+`LIVE EXPORT DISABLED` means step 3 was not done.
+
+It reads `WAITING FOR CNI DATA` when the socket is up but nothing usable is arriving. Check
+that step 2 was applied to the `Export.lua` of the DCS install you actually fly, that DCS has
+been restarted since, and that the script and the app come from the same release.
 
 `CNI SCHEMA MISSING` means `Resources\c130j-cni-pages.json` did not ship alongside the exe —
 reinstall rather than copying files around.
@@ -190,10 +191,8 @@ A start-up warning naming `C-130J.json` means your DCS-BIOS predates the C-130J 
 CNI-MU itself still draws — it comes from the export script — but every lamp stays dark, and
 the log names each control it could not find. Update DCS-BIOS.
 
-`Scripts\wctrl-export\test_client.py` prints the raw feed on UDP 31090, which tells you
-whether DCS is sending before you start suspecting the bridge. The app's log reports a
-protocol version mismatch if the script is older than the app, and names each page as it is
-recognised.
+The app's log reports a protocol version mismatch if the script is older than the app, and
+names each page as it is recognised.
 
 ## When the module updates
 

@@ -97,9 +97,8 @@ internal static class AircraftRegistry
         c => new F14_Listener(c.Options));
 
     // The F-14B(U) is the F-14B plus a CDNU, and DCS-BIOS' F-14 module covers both: "F-14BU"
-    // among its aircraft names since v0.11.7, and the CDNU rows since 2026-09-08 (nightly
-    // builds only so far). So the listener derives from the F-14B's and everything it shows
-    // comes off the one module. It still needs a registry entry of its own: its own font (the
+    // among its aircraft names since v0.11.7, and the CDNU rows since v0.11.8. So the
+    // listener derives from the F-14B's and everything it shows comes off the one module. It still needs a registry entry of its own: its own font (the
     // CDNU wants real lowercase), and the CDNU page on top. The id is ours, the DCS-BIOS one
     // is the F-14's, since that is the module carrying the controls.
     public static readonly AircraftDescriptor F14BU = new(
