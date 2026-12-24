@@ -20,7 +20,7 @@ internal sealed class FA18C_RadioState
 /// SWAP. The aircraft has no switch between the two, only the channel knob, so the panel's knob
 /// push turns it: to manual, then back to the last preset channel.
 /// </summary>
-internal sealed class FA18C_RmpRadio : IDisposable
+internal sealed class FA18C_RmpRadio
 {
     // What the UFC accepts, checked in the simulator. COMM1 / COMM2 take anything, so the panel
     // must not offer more.
@@ -31,12 +31,8 @@ internal sealed class FA18C_RmpRadio : IDisposable
     private const int ManualPosition = 22;
     private const int PositionCount = 24;
 
-    // Time between two knob steps, both radios together. The knob would follow a burst, but keys
-    // pressed in a hurry must not flood DCS. Half way round the knob takes 1.2 s.
-    internal static readonly TimeSpan StepInterval = TimeSpan.FromMilliseconds(100);
-
-    // How long after its last step the position asked for counts as the current one. A report
-    // does not end this early: one that matches may be older, after a quick turn back.
+    // How long the position asked for counts as the current one. A report does not end this
+    // early: one that matches may be older than the request, after a quick turn back.
     private const long SettleMs = 1_000;
 
     private enum Comm { One, Two }
@@ -51,15 +47,7 @@ internal sealed class FA18C_RmpRadio : IDisposable
         /// <summary>Where the knob push goes back to from manual.</summary>
         public int LastPreset { get; set; } = 1;
 
-        /// <summary>The position asked for last.</summary>
-        public int Target { get; set; }
-
-        /// <summary>Where the steps sent so far have brought the knob.</summary>
-        public int Knob { get; set; }
-
-        public bool IsMoving => Knob != Target;
-
-        public long LastStepMs { get; set; } = long.MinValue;
+        public (int Position, long Until)? Asked { get; set; }
     }
 
     private readonly object _gate = new();
@@ -69,25 +57,20 @@ internal sealed class FA18C_RmpRadio : IDisposable
     private readonly Action<string, string> _send;
     private readonly Action<FlightDeckSignal, bool> _setSignal;
     private readonly Func<long> _nowMs;
-    private readonly Action<TimeSpan, Action> _after;
     private readonly StandbyFrequencies<Comm> _standby = new(_ => Band);
 
     private Radio _shown;
-    private bool _stepping;
-    private bool _disposed;
 
     /// <param name="send">Sends a DCS-BIOS command: the control id and its argument.</param>
     /// <param name="setSignal">Lights the panel's key LEDs: which radio is shown.</param>
     /// <param name="nowMs">A millisecond clock.</param>
-    /// <param name="after">Runs an action once, after a delay.</param>
     public FA18C_RmpRadio(
         FA18C_RadioState comm1,
         FA18C_RadioState comm2,
         RadioPanelState panel,
         Action<string, string> send,
         Action<FlightDeckSignal, bool> setSignal,
-        Func<long>? nowMs = null,
-        Action<TimeSpan, Action>? after = null)
+        Func<long>? nowMs = null)
     {
         _comm1 = new Radio(Comm.One, "1", comm1);
         _comm2 = new Radio(Comm.Two, "2", comm2);
@@ -96,7 +79,6 @@ internal sealed class FA18C_RmpRadio : IDisposable
         _send = send;
         _setSignal = setSignal;
         _nowMs = nowMs ?? (() => Environment.TickCount64);
-        _after = after ?? ((delay, action) => _ = Task.Delay(delay).ContinueWith(_ => action(), TaskScheduler.Default));
         _panel.KeyHandler = OnKey;
     }
 
@@ -134,8 +116,6 @@ internal sealed class FA18C_RmpRadio : IDisposable
     {
         lock (_gate)
         {
-            if (_disposed) return;
-
             switch (key)
             {
                 case RadioPanelKey.ShowComm1:
@@ -167,7 +147,7 @@ internal sealed class FA18C_RmpRadio : IDisposable
             OnPresetKey(radio, position, key);
         }
         // Not while the knob is still on its way: the frequency reported is another channel's.
-        else if (position == ManualPosition && radio.State.Channel == ManualPosition && !radio.IsMoving)
+        else if (position == ManualPosition && radio.State.Channel == ManualPosition)
         {
             OnManualKey(radio, key);
         }
@@ -182,11 +162,14 @@ internal sealed class FA18C_RmpRadio : IDisposable
             _ => 0,
         };
 
-        // The rings stop at both ends: past them the knob has guard, manual, cue and maritime.
-        if (step == 0 || !IsPreset(position + step)) return;
+        if (step == 0) return;
 
-        TurnTo(radio, position, position + step);
-        radio.LastPreset = position + step;
+        // The rings go round from 20 to 1, like the knob, but past guard, manual, cue and
+        // maritime: on those they would no longer change the channel.
+        var next = (position - 1 + step + PresetCount) % PresetCount + 1;
+
+        TurnTo(radio, position, next);
+        radio.LastPreset = next;
     }
 
     private void OnManualKey(Radio radio, RadioPanelKey key)
@@ -225,55 +208,24 @@ internal sealed class FA18C_RmpRadio : IDisposable
     }
 
     /// <summary>
-    /// Asks for a knob position. It replaces the one asked for before, even half way there, so
-    /// keys pressed in a hurry never pile up steps.
+    /// Turns the channel knob, which only takes steps, the shorter way round. All the steps go
+    /// out at once: the knob follows (checked in the simulator).
     /// </summary>
     private void TurnTo(Radio radio, int from, int to)
     {
-        if (!IsTurning(radio)) radio.Knob = from;
-        radio.Target = to;
+        var up = (to - from + PositionCount) % PositionCount;
+        var down = PositionCount - up;
+        var (step, count) = up <= down ? ("INC", up) : ("DEC", down);
 
-        if (_stepping) return;
-        _stepping = true;
-        StepLocked();
+        for (var i = 0; i < count; i++) _send(radio.ChannelControl, step);
+        radio.Asked = (to, _nowMs() + SettleMs);
     }
 
-    private void OnStepDue()
-    {
-        lock (_gate) StepLocked();
-    }
-
-    // Sends one step, the shorter way round, and comes back for the next. The wait also follows
-    // the last step, so that a new request cannot go out right behind it.
-    private void StepLocked()
-    {
-        var radio = _comm1.IsMoving ? _comm1 : _comm2;
-        if (_disposed || !radio.IsMoving)
-        {
-            _stepping = false;
-            return;
-        }
-
-        var up = (radio.Target - radio.Knob + PositionCount) % PositionCount;
-        var direction = up <= PositionCount - up ? +1 : -1;
-
-        radio.Knob = (radio.Knob - 1 + direction + PositionCount) % PositionCount + 1;
-        radio.LastStepMs = _nowMs();
-        _after(StepInterval, OnStepDue);
-        _send(radio.ChannelControl, direction > 0 ? "INC" : "DEC");
-    }
-
-    /// <summary>Stops the knob where it is: steps not sent yet are dropped.</summary>
-    public void Dispose()
-    {
-        lock (_gate) _disposed = true;
-    }
-
-    private bool IsTurning(Radio radio) =>
-        radio.IsMoving || (radio.LastStepMs != long.MinValue && _nowMs() - radio.LastStepMs < SettleMs);
+    private bool IsTurning(Radio radio) => radio.Asked is var (_, until) && _nowMs() < until;
 
     // Detents arrive faster than DCS answers, so they count from the position asked for last.
-    private int Position(Radio radio) => IsTurning(radio) ? radio.Target : radio.State.Channel;
+    private int Position(Radio radio) =>
+        IsTurning(radio) ? radio.Asked!.Value.Position : radio.State.Channel;
 
     private static bool IsPreset(int position) => position is >= 1 and <= PresetCount;
 

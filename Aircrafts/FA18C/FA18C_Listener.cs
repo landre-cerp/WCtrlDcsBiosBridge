@@ -6,7 +6,6 @@ namespace WCtrlDcsBiosBridge.Aircrafts;
 
 internal partial class FA18C_Listener : AircraftListener
 {
-    private FA18C_RmpRadio? _rmpRadio;
     private const string IFEI_PAGE = "IFEI";
 
     uint _lightMode = 0; // 2=NVG, 1=NITE, 0=DAY
@@ -69,7 +68,7 @@ internal partial class FA18C_Listener : AircraftListener
         var comm1 = new FA18C_RadioState();
         var comm2 = new FA18C_RadioState();
         var panel = new RadioPanelState();
-        var radio = _rmpRadio = new FA18C_RmpRadio(
+        var radio = new FA18C_RmpRadio(
             comm1,
             comm2,
             panel,
@@ -91,7 +90,6 @@ internal partial class FA18C_Listener : AircraftListener
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing) _rmpRadio?.Dispose();
         if (disposing && CduDevice != null)
         {
             CduDevice.KeyDown -= HandleKeyDown;
