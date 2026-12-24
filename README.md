@@ -146,7 +146,7 @@ This project is written in C# and targets .NET 10. It uses:
 - **NLog** for logging
 
 ## Contributing
-see the [wiki Contributing page](https://github.com/landre-cerp/WCtrlDcsBiosBridge/wiki/Contributing) for contribution guidelines.
+See [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) for contribution guidelines.
 
 ## License
 

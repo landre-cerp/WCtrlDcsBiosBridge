@@ -9,7 +9,7 @@ We welcome all contributions, whether it’s bug reports, feature requests, code
 
 ### Prerequisites
 - Ensure you have Git installed on your machine.
-- Visual Studio
+- Visual Studio 2026 (see [Open and Build the Project](#1b-open-and-build-the-project-new-to-visual-studio))
 - .NET 10 SDK
 - DCS-BIOS installed in your DCS World Saved Games folder. ( check project README for details)
 
@@ -28,8 +28,43 @@ RegisterStr("UFC_LINE1", s => { /* handle s */ });
   git clone --recurse-submodules <your-forked-repo-url>
   ```
 
+### 1b. Open and Build the Project (new to Visual Studio?)
+
+A **solution** file (`.sln` / `.slnx`) is just a list of the projects (`.csproj`) that build together. You open the solution, not a single file. This repository's solution is `WCtrlDcsBiosBridge.slnx`, at the repository root.
+
+**One-time setup**
+1. Install [Visual Studio 2026](https://visualstudio.microsoft.com/) — the free *Community* edition is fine. Older versions cannot target .NET 10.
+2. In the Visual Studio Installer, tick the **.NET desktop development** and **WinUI application development** workloads.
+3. Make sure the clone was made with `--recurse-submodules`. If the `libs/` folders are empty, run:
+   ```bash
+   git submodule update --init --recursive
+   ```
+
+**Open**
+- Double-click `WCtrlDcsBiosBridge.slnx`, or in Visual Studio use **File → Open → Project/Solution…** and pick it.
+- The **Solution Explorer** (View → Solution Explorer) shows the projects:
+
+  | Project | Role |
+  |---------|------|
+  | `WCtrlDcsBiosBridge` | The application itself (startup project) |
+  | `WCtrlDcsBiosBridge.DcsBios` | DCS-BIOS client code |
+  | `WW-Devices-Dotnet`, `a10c-perf-lib` | Libraries from the submodules in `libs/` |
+  | `WCtrlDcsBiosBridge.Tests` | Unit tests |
+
+**Build and run**
+1. In the top toolbar, set the configuration to **Debug** and the platform to **x64** (the only supported platform).
+2. The first build restores the NuGet packages automatically (needs internet access).
+3. **Build → Build Solution** (`Ctrl+Shift+B`) to compile, or **F5** to build and run with the debugger (`Ctrl+F5` to run without it). If the app is not the startup project, right-click `WCtrlDcsBiosBridge` in Solution Explorer → **Set as Startup Project**.
+4. Compile errors appear in the **Error List** (View → Error List).
+
+You can edit the code in any editor, but building needs Visual Studio's MSBuild: `dotnet build` and `dotnet run` fail on the WinUI project. From a Developer PowerShell:
+
+```powershell
+msbuild WCtrlDcsBiosBridge.csproj /restore /p:Platform=x64 /p:Configuration=Debug
+```
+
 ### 2. Create a Branch
-**If you use Visual Studio, select the McduDcsBiosBridge repository**
+**If you use Visual Studio, select the WCtrlDcsBiosBridge repository**
 - Create a new branch for your feature or bug fix:
   ```bash
   git checkout -b my-feature-branch
@@ -55,12 +90,15 @@ or commitize style like:
 Aircraft are now driven by a single registry and detected automatically from the DCS-BIOS `MetadataStart/_ACFT_NAME` value — there is no CDU menu to edit anymore.
 
 #### 1. Find the module id and name
-Look up the aircraft's module number in `dcs-bios_modules.txt` (for example: F-14 = 16) and its `_ACFT_NAME` value (use Bort, or run the program and start the aircraft in DCS — the wait screen shows the name as "unsupported").
+Look up the aircraft's module number in `DcsBios/dcs-bios_modules.txt` (for example: F-14 = 16) and its `_ACFT_NAME` value (use Bort, or run the program and start the aircraft in DCS — the wait screen shows the name as "unsupported").
 
 #### 2. Create a listener
-Add a class in `Aircrafts/` deriving from `AircraftListener`. You implement two methods: wire the CDU and wire the frontpanels. Use `RegisterUInt` / `RegisterStr` to resolve and register in one call — no field declarations needed for single-use outputs. (See the existing `Aircrafts/*_Listener.cs` for real examples.)
+Add a class in `Aircrafts/` deriving from `AircraftListener`. You implement two methods: wire the CDU and wire the frontpanels. Use `RegisterUInt` / `RegisterStr` to resolve and register in one call — no field declarations needed for single-use outputs. (See the existing listeners in `Aircrafts/` for real examples; `F15E_Listener.cs` is the smallest.)
+
+The control ids below are illustrative. Take yours from Bort or the module's JSON: an id the module does not define throws and stops the listener from starting.
 
 ```csharp
+using DCS_BIOS.Serialized;
 using WwDevicesDotNet;
 
 namespace WCtrlDcsBiosBridge.Aircrafts;
@@ -75,7 +113,7 @@ internal class F14_Listener : AircraftListener
     // The registry factory passes UserOptions; forward it with the matching
     // descriptor to the base class.
     public F14_Listener(UserOptions options)
-        : base(AircraftRegistry.F14, options)
+        : base(AircraftRegistry.F14B, options)
     {
     }
 
@@ -93,21 +131,22 @@ internal class F14_Listener : AircraftListener
         RegisterStr("PLT_CAP_DISPLAY", s =>
             GetCompositor(DEFAULT_PAGE).Line(0).Green().WriteLine(s));
 
-        // Single-use integer output → CDU status LED.
-        RegisterUInt("MASTER_CAUTION", v => SetCduLeds(fail: v == 1));
+        // Single-use integer output → CDU status LED. Only for a LED worked out in code:
+        // one that simply follows a control is declared in LedDefaults (step 4).
+        RegisterUInt("MASTER_MODE", v => SetCduLeds(rdy: v == 2));
 
         // Multi-use field: _CONSOLE_BRT was resolved in InitializeDcsBiosOutputs.
         // RegisterLight automatically skips registration when DisableLightingManagement is on.
         RegisterLight(_CONSOLE_BRT, v =>
         {
             int percent = (int)(v * 100 / _CONSOLE_BRT!.MaxValue);
-            SetBacklightBrightnessPercent(percent);
-            SetDisplayBrightnessPercent(percent);
-            SetLedBrightnessPercent(percent);
+            SetCduBacklightBrightnessPercent(percent);
+            SetCduDisplayBrightnessPercent(percent);
+            SetCduLedBrightnessPercent(percent);
         });
     }
 
-    // Wire frontpanel outputs (FCU/EFIS, PAP3, AGP32...). Always runs, even
+    // Wire frontpanel outputs (FCU/EFIS, PAP3, PDC3, AGP32, RMP32). Always runs, even
     // with no CDU, because a frontpanel-only setup still needs the data.
     // Write semantic values into FlightDeck; renderers show what they can.
     protected override void RegisterFrontpanelControls()
@@ -124,32 +163,54 @@ internal class F14_Listener : AircraftListener
 ```
 
 #### 3. Register one descriptor
-Add an `AircraftDescriptor` in `Aircrafts/AircraftRegistry.cs` and include it in the `All` list (registry order = menu order). Provide the module id, display name, JSON and font files, the `HasSeatSelection` flag, the DCS-BIOS name(s) used for automatic detection, and the listener factory.
+Add an `AircraftDescriptor` in `Aircrafts/AircraftRegistry.cs` and include it in the `All` list (registry order = menu order, and also match order: names match on prefix, so a variant such as `F-14BU` must come before its base `F-14B`). Provide the module id, display name, JSON and font files, the `HasSeatSelection` flag, the DCS-BIOS name(s) used for automatic detection, and the listener factory.
 
 ```csharp
-public static readonly AircraftDescriptor F14 = new(
-    16,                                   // module id (dcs-bios_modules.txt)
-    "F-14",                               // display name
+public static readonly AircraftDescriptor F14B = new(
+    16,                                   // module id (DcsBios/dcs-bios_modules.txt)
+    "F-14B",                              // display name
     "F-14.json",                          // DCS-BIOS json file for this module
-    "resources/a10c-font-21x31.json",     // a font from resources/
-    false,                                // HasSeatSelection (true only for CH-47F today)
-    new[] { "F-14B", "F-14A-135-GR" },    // _ACFT_NAME value(s) for auto-detection
+    "Resources/a10c-font-21x31.json",     // a font from Resources/
+    false,                                // HasSeatSelection (true for AH-64D, CH-47F and C-130J)
+    new[] { "F-14B", "F-14A-135-GR" },    // _ACFT_NAME value(s) for auto-detection, matched on prefix
     c => new F14_Listener(c.Options));    // listener factory
 
 // ...then add it to the All list:
 public static readonly IReadOnlyList<AircraftDescriptor> All = new[]
 {
-    A10C, AH64D, FA18C, CH47, F15E, M2000C, F16C, OH58D, F14,
+    A10C, AH64D, FA18C, CH47, F15E, M2000C, F16C, OH58D, UH1H, F14BU, F14B, C130J
 };
 ```
 
-> **Dual-seat aircraft:** set `HasSeatSelection: true` and give the listener an `isPilot` parameter, like the CH-47F: `c => new CH47F_Listener(c.Options, c.IsPilot, c.Ch47SwitchWithSeat)`.
+> **Dual-seat aircraft:** set `HasSeatSelection: true` and give the listener an `isPilot` parameter, like the CH-47F: `c => new CH47F_Listener(c.Options, c.IsPilot, c.SwitchWithSeat)`.
 
-> **Font:** start by reusing an existing resource — `resources/a10c-font-21x31.json` or `resources/ah64d-font-21x31.json`. A font file maps a **fixed** character set to bitmap glyphs; if every character you render already looks correct, there is **no point duplicating** a font just to give it a new name. Create a dedicated font only when you need to **design a special bitmap** for a character code (e.g. a custom symbol drawn when a given char code is sent). You change the glyph's bitmap (the drawing) for an existing char code — you cannot add new characters, the charset in the file is fixed.
+> **Variant filed under another DCS-BIOS module:** give it a registry id of its own and set `DcsBiosModuleId` to the module that carries its controls, like `F14BU`.
 
-#### 4. (Optional) Add aircraft-specific options
+> **Font:** start by reusing an existing resource — `Resources/a10c-font-21x31.json` or `Resources/ah64d-font-21x31.json`. A font file maps a **fixed** character set to bitmap glyphs; if every character you render already looks correct, there is **no point duplicating** a font just to give it a new name. Create a dedicated font only when you need to **design a special bitmap** for a character code (e.g. a custom symbol drawn when a given char code is sent). You change the glyph's bitmap (the drawing) for an existing char code — you cannot add new characters, the charset in the file is fixed. A new font needs both a `-21x31.json` and a `-21x32.json` file (panels differ in maximum glyph height), each with its own `CopyToOutputDirectory` entry in `WCtrlDcsBiosBridge.csproj`.
 
-Only if your aircraft needs user settings (page-switch keys, toggles). To surface options in the app, you only touch **two files** — the options panel wires itself up from these.
+#### 4. Declare the LED defaults
+
+A LED that follows one or more DCS-BIOS controls (lit when any of them is non-zero) is declared in `Aircrafts/LedDefaults.cs`, keyed by the DCS-BIOS module id, rather than written in a handler. The LED editor reads the same table to show what each LED follows.
+
+```csharp
+[16] = new AircraftLedDefaults
+{
+    Signals = new[]
+    {
+        new SignalDefault(FlightDeckSignal.GearLeftDown, "GEAR_LEFT_LT"),
+    },
+    McduLeds = new[]
+    {
+        new McduLedDefault(McduLed.Fail, "MASTER_CAUTION"),
+    },
+},
+```
+
+Use `PanelLeds` for a front-panel LED that has no `FlightDeckSignal`. If your listener works a LED out in code, list it in `ComputedSignals` / `ComputedMcduLeds` with a short note on what it derives from, so the editor can show it.
+
+#### 5. (Optional) Add aircraft-specific options
+
+Only if your aircraft needs user settings (page-switch keys, toggles). The app is WinUI 3, so WPF-only constructs (`x:Static`, `HeaderedContentControl`) do not work. Four places to touch:
 
 **a. An options class** in `Config/UserOptions.cs`: add one property to `UserOptions` plus a
 small class. Key bindings are plain strings (any valid `WwDevicesDotNet.Key` enum name):
@@ -164,26 +225,57 @@ public class F15EOptions
 }
 ```
 
-**b. One UI section** in `UI/OptionsPanel.xaml`: a `HeaderedContentControl` with the shared
-`AircraftSection` style. The `Header` **must equal the descriptor's `DisplayName`** — that alone
-gives you the title *and* the automatic "disabled while this aircraft is running" behaviour. Key
-dropdowns populate themselves via `McduKeyNames`:
+**b. One UI section** in `UI/OptionsPanel.xaml`, modelled on `F16CSection`: a named `ContentControl` with a title and a "disabled while in use" badge.
 
 ```xml
-<HeaderedContentControl Style="{StaticResource AircraftSection}" Header="F-15E">
+<ContentControl x:Name="F15ESection" HorizontalContentAlignment="Stretch" IsTabStop="False">
     <StackPanel>
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+            <TextBlock Text="F-15E" FontWeight="SemiBold" FontSize="13"
+                       Foreground="{StaticResource SubtleTextForeground}" VerticalAlignment="Center"/>
+            <Border x:Name="F15EBadge" Margin="8,0,0,0" CornerRadius="4" Padding="6,2"
+                    VerticalAlignment="Center" Visibility="Collapsed"
+                    Background="#1AE65100" BorderBrush="#E65100" BorderThickness="1">
+                <TextBlock x:Name="DisabledWhileInUseF15EBadge" x:Uid="DisabledWhileInUseF15EBadge"
+                           Text="Disabled while in use" FontSize="10" Foreground="#E65100"/>
+            </Border>
+        </StackPanel>
         <StackPanel Orientation="Horizontal" Margin="0,4">
-            <TextBlock Text="Show Xxx Key:" VerticalAlignment="Center" Width="120"/>
-            <ComboBox ItemsSource="{x:Static ui:OptionsPanel.McduKeyNames}"
+            <TextBlock x:Name="ShowXxxKeyLabel" x:Uid="ShowXxxKeyLabel" Text="Show Xxx Key:"
+                       VerticalAlignment="Center" Width="120"/>
+            <ComboBox x:Name="F15EShowXxxKeyCombo"
                       SelectedValue="{Binding F15E.ShowXxxKey, Mode=TwoWay}"
                       SelectionChanged="ComboBox_Changed" Width="150"/>
         </StackPanel>
     </StackPanel>
-</HeaderedContentControl>
+</ContentControl>
 ```
+
+**c. The code-behind**, `UI/OptionsPanel.xaml.cs`:
+
+- add each key combo to the list in the constructor that sets `ItemsSource = McduKeyNames`;
+- add the section to `_aircraftSections`. The name **must equal the descriptor's `DisplayName`**: that is what disables the section while the aircraft is running;
+- set each translated text in `Retranslate()`.
+
+```csharp
+// in _aircraftSections:
+(new[] { "F-15E" }, F15ESection, F15EBadge),
+
+// in Retranslate():
+DisabledWhileInUseF15EBadge.Text = Strings.Get("DisabledWhileInUseF15EBadge");
+ShowXxxKeyLabel.Text = Strings.Get("ShowXxxKeyLabel");
+```
+
+**d. The strings**: add every new key to all four `Strings/*/Resources.resw` files.
 
 Read the settings in your listener through the `UserOptions` the factory already passes you,
 e.g. `options.F15E.ShowXxxKey`.
+
+#### 6. Add tests and update the docs
+
+- Add registry tests modelled on `Tests/C130JRegistryTests.cs`: detection by the real name, presence in `All`, no shadowing of another aircraft.
+- Put any conversion or parsing in a pure function and test it, as `Tests/UH1HAdfScaleTests.cs` does.
+- Add the aircraft to `docs/Aircraft.md` and to the README's supported list.
 
 #### Helpers available from `AircraftListener`
 
@@ -202,7 +294,7 @@ e.g. `options.F15E.ShowXxxKey`.
 | `RegisterRaw(address, v => ...)` | Low-level handler for raw bitfield registers when named DCS-BIOS outputs are unavailable or have incorrect mask/shift definitions (M-2000C uses this). `v` is the raw unmasked 16-bit register value; apply bitmasks manually. Also handles the address whitelist registration required by the protocol parser — no extra setup needed. |
 | `GetCompositor(DEFAULT_PAGE).Line(n)...` | Write a CDU line (`.Green()`, `.White()`, `.WriteLine(...)`, ...). |
 | `SetCduLeds(fail:, fm1:, fm2:, fm:, ind:, rdy:, exec:)` | Set CDU status LEDs. STATUS, MCDU, MENU, CALL/DSPY, MSG and OFST are not in it: they light from user bindings only. |
-| `SetDisplayBrightnessPercent` / `SetBacklightBrightnessPercent` / `SetLedBrightnessPercent` | CDU brightness (0-100). |
+| `SetCduDisplayBrightnessPercent` / `SetCduBacklightBrightnessPercent` / `SetCduLedBrightnessPercent` | CDU brightness (0-100). |
 | `FlightDeck` | Semantic front-panel state — see table below. |
 | `HasCdu`, `CduDevice` | Whether a CDU is connected / the underlying device. |
 
@@ -213,12 +305,14 @@ Populate these in `RegisterFrontpanelControls()`. Renderers read whatever proper
 | Property | Type | Meaning |
 |----------|------|---------|
 | `Speed`, `Heading`, `Altitude`, `VerticalSpeed` | `int?` | Indicated airspeed (kt), heading (°), altitude (ft), vertical speed (ft/min). |
+| `PltCourse`, `CplCourse` | `int?` | Pilot and copilot selected course (°), shown on the PAP3. |
 | `BaroPressure` | `int?` | Barometric pressure in inHg × 100 (e.g. 2992 = 29.92 inHg). |
 | `GearLeftDown`, `GearNoseDown`, `GearRightDown` | `bool?` | Gear down-and-locked indicators. |
 | `GearWarning` | `bool?` | Gear handle red warning light. |
 | `ClockUtcTime` | `string?` | UTC time as `"HHMMSS"` (e.g. `"123456"` = 12:34:56). |
 | `ClockChrono` | `string?` | Chronograph as `"MMSS"` (e.g. `"0145"` = 1 min 45 s). |
 | `ClockElapsedTime` | `string?` | Elapsed time as `"HHMM"` (e.g. `"0012"` = 12 min). |
+| `RadioPanel` | `RadioPanelState?` | Active/standby frequencies and key handling for the RMP32 (see the UH-1H). |
 | `ConsoleBrightness` | `byte?` | Cockpit console backlight, 0–255. |
 | `SegmentBrightnessPercent` | `int` | 7-segment display brightness, 0–100 (default 100). |
 
@@ -251,7 +345,17 @@ Adding a language touches a handful of small, well-isolated spots:
 No csproj changes are needed — `.resw` files under `Strings/` are picked up automatically by the build.
 
 ### 4. Test Your Changes
-- There's no automated test suite (as most of the tests are using the physical device), please ensure to:
+Automated tests (xUnit, in `Tests/`) cover the logic that needs neither DCS nor a device: registry, LED mapping, fonts, configuration, parsing. They run on every push, except for documentation-only changes. Run them before opening a pull request, from Visual Studio's Test Explorer (platform **x64**) or from a Developer PowerShell:
+
+```powershell
+msbuild Tests/WCtrlDcsBiosBridge.Tests.csproj /restore /p:Platform=x64 /p:Configuration=Release /p:RuntimeIdentifier=win-x64
+dotnet test Tests/WCtrlDcsBiosBridge.Tests.csproj --no-build --configuration Release -p:Platform=x64 -p:RuntimeIdentifier=win-x64
+```
+
+`dotnet test` without `--no-build` fails, because the dotnet SDK cannot build the WinUI project.
+
+- Add tests for any logic you add or change.
+- What the tests cannot cover is the physical device: check displays, LEDs and keys in DCS on your hardware, and say in the pull request what you could not check.
 - Review your code for any errors or typos.
 
 ### 5. Commit & Push
