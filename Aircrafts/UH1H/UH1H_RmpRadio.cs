@@ -37,12 +37,10 @@ internal enum UH1HPanelMode
 /// </summary>
 internal sealed class UH1H_RmpRadio
 {
-    private sealed record Band(int MinKhz, int MaxKhz, int StepKhz);
-
-    private static readonly Band VhfAmBand = new(116_000, 149_975, 25);
-    private static readonly Band UhfBand = new(225_000, 399_950, 50);
-    private static readonly Band FmBand = new(30_000, 75_950, 50);
-    private static readonly Band NavBand = new(108_000, 126_950, 50);
+    private static readonly RadioBand VhfAmBand = new(25, (116_000, 149_975));
+    private static readonly RadioBand UhfBand = new(50, (225_000, 399_950));
+    private static readonly RadioBand FmBand = new(50, (30_000, 75_950));
+    private static readonly RadioBand NavBand = new(50, (108_000, 126_950));
 
     private const int CoarseKhz = 1_000;
 
@@ -75,7 +73,7 @@ internal sealed class UH1H_RmpRadio
     private readonly Action<IReadOnlyList<(string Control, string Value)>, string[]> _sendPaced;
     private readonly Action<FlightDeckSignal, bool> _setSignal;
 
-    private readonly Dictionary<UH1HRadio, int> _standbyKhz = new();
+    private readonly StandbyFrequencies<UH1HRadio> _standby = new(BandOf);
 
     // A UHF or VHF NAV swap whose knobs may still be turning: where it is heading (null once
     // cancelled) and when to stop waiting for the cockpit to say so. The longest swap takes two
@@ -173,7 +171,7 @@ internal sealed class UH1H_RmpRadio
         // show channels, and the panel picks the preset.
         if (radio == UH1HRadio.Uhf && UhfOnPreset)
         {
-            _panel.Show(Channel(_state.UhfPreset), Channel(_standbyPreset ?? _state.UhfPreset));
+            _panel.Show(RadioText.Channel(_state.UhfPreset), RadioText.Channel(_standbyPreset ?? _state.UhfPreset));
             return;
         }
 
@@ -187,7 +185,7 @@ internal sealed class UH1H_RmpRadio
         }
 
         var active = Display(radio, activeKhz);
-        var standby = Display(radio, StandbyKhz(radio, activeKhz));
+        var standby = Display(radio, _standby.Get(radio, activeKhz));
 
         _panel.Show(active, standby);
     }
@@ -301,7 +299,9 @@ internal sealed class UH1H_RmpRadio
                 case RadioPanelKey.ShowNav:
                     SetMode(_mode == UH1HPanelMode.Nav ? UH1HPanelMode.Comm : UH1HPanelMode.Nav);
                     return;
-                case RadioPanelKey.ShowComm:
+                case RadioPanelKey.ShowComm1:
+                case RadioPanelKey.ShowComm2:
+                case RadioPanelKey.ShowComm3:
                     SetMode(UH1HPanelMode.Comm);
                     return;
             }
@@ -328,22 +328,22 @@ internal sealed class UH1H_RmpRadio
             switch (key)
             {
                 case RadioPanelKey.Swap:
-                    Swap(radio, band, activeKhz);
+                    Swap(radio, activeKhz);
                     break;
                 case RadioPanelKey.Sync:
-                    if (activeKhz is int khz) _standbyKhz[radio] = Snap(band, khz);
+                    if (activeKhz is int khz) _standby.Set(radio, khz);
                     break;
                 case RadioPanelKey.CoarseUp:
-                    Tune(radio, band, activeKhz, +CoarseKhz);
+                    _standby.Tune(radio, activeKhz, +CoarseKhz);
                     break;
                 case RadioPanelKey.CoarseDown:
-                    Tune(radio, band, activeKhz, -CoarseKhz);
+                    _standby.Tune(radio, activeKhz, -CoarseKhz);
                     break;
                 case RadioPanelKey.FineUp:
-                    Tune(radio, band, activeKhz, +band.StepKhz);
+                    _standby.Tune(radio, activeKhz, +band.StepKhz);
                     break;
                 case RadioPanelKey.FineDown:
-                    Tune(radio, band, activeKhz, -band.StepKhz);
+                    _standby.Tune(radio, activeKhz, -band.StepKhz);
                     break;
             }
 
@@ -352,8 +352,6 @@ internal sealed class UH1H_RmpRadio
     }
 
     private bool UhfOnPreset => _state.UhfFunction != UHFFunctionDial.OFF && _state.UhfMode == UHFModeDial.PRESET;
-
-    private static string Channel(int channel) => $"CH {channel,3}";
 
     /// <summary>
     /// The UHF on PRESET: either ring steps the standby channel by one, stopping at 1 and 20.
@@ -409,11 +407,11 @@ internal sealed class UH1H_RmpRadio
     /// when the standby is that very frequency (knob push, then SWAP): the steps left are
     /// dropped and the radio stays about where it is.
     /// </remarks>
-    private void Swap(UH1HRadio radio, Band band, int? activeKhz)
+    private void Swap(UH1HRadio radio, int? activeKhz)
     {
         if (activeKhz is not int active) return;
 
-        var target = StandbyKhz(radio, activeKhz) ?? active;
+        var target = _standby.Get(radio, activeKhz) ?? active;
 
         if (StillTurning(radio, active))
         {
@@ -424,7 +422,7 @@ internal sealed class UH1H_RmpRadio
             return;
         }
 
-        _standbyKhz[radio] = Snap(band, active);
+        _standby.Set(radio, active);
         if (target == active) return;
 
         if (radio is UH1HRadio.Uhf or UH1HRadio.Nav)
@@ -488,29 +486,16 @@ internal sealed class UH1H_RmpRadio
         _ => "VHF_ARC134",
     };
 
-    private void Tune(UH1HRadio radio, Band band, int? activeKhz, int deltaKhz)
-    {
-        var current = StandbyKhz(radio, activeKhz) ?? band.MinKhz;
-        _standbyKhz[radio] = Snap(band, current + deltaKhz);
-    }
-
-    /// <summary>The standby the user tuned, or the radio's own frequency until they do.</summary>
-    private int? StandbyKhz(UH1HRadio radio, int? activeKhz)
-    {
-        if (_standbyKhz.TryGetValue(radio, out var khz)) return khz;
-        return activeKhz is int a ? Snap(BandOf(radio), a) : null;
-    }
-
     private int? ActiveKhz(UH1HRadio radio) => radio switch
     {
-        UH1HRadio.VhfAm when _state.VhfPwr => ParseMhz(_state.VhfFreq),
-        UH1HRadio.Uhf when _state.UhfFunction != UHFFunctionDial.OFF && _state.UhfMode != UHFModeDial.PRESET => ParseMhz(_state.UhfFreq),
-        UH1HRadio.Fm when _state.FmMode != VhfFmMode.OFF => ParseMhz(_state.FmFreq),
-        UH1HRadio.Nav when _state.NavPwr => ParseMhz(_state.NavFreq),
+        UH1HRadio.VhfAm when _state.VhfPwr => RadioText.ParseMhz(_state.VhfFreq),
+        UH1HRadio.Uhf when _state.UhfFunction != UHFFunctionDial.OFF && _state.UhfMode != UHFModeDial.PRESET => RadioText.ParseMhz(_state.UhfFreq),
+        UH1HRadio.Fm when _state.FmMode != VhfFmMode.OFF => RadioText.ParseMhz(_state.FmFreq),
+        UH1HRadio.Nav when _state.NavPwr => RadioText.ParseMhz(_state.NavFreq),
         _ => null,
     };
 
-    private static Band BandOf(UH1HRadio radio) => radio switch
+    private static RadioBand BandOf(UH1HRadio radio) => radio switch
     {
         UH1HRadio.Uhf => UhfBand,
         UH1HRadio.Fm => FmBand,
@@ -518,39 +503,21 @@ internal sealed class UH1H_RmpRadio
         _ => VhfAmBand,
     };
 
-    private static int Snap(Band band, int khz)
-    {
-        var clamped = Math.Clamp(khz, band.MinKhz, band.MaxKhz);
-        var steps = (int)Math.Round((clamped - band.MinKhz) / (double)band.StepKhz);
-        return Math.Min(band.MinKhz + steps * band.StepKhz, band.MaxKhz);
-    }
-
-    /// <summary>"123.450" to 123450, or null when the text is not a frequency (DCS shows dashes while off).</summary>
-    private static int? ParseMhz(string? text)
-    {
-        if (string.IsNullOrWhiteSpace(text)) return null;
-        return double.TryParse(text.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var mhz) && mhz > 0
-            ? (int)Math.Round(mhz * 1000)
-            : null;
-    }
-
     /// <summary>
     /// The text the radio's DCS-BIOS control takes. The FM radio's display has two decimals
     /// (51.75), the others three.
     /// </summary>
-    private static string Format(UH1HRadio radio, int khz) => radio == UH1HRadio.Fm
-        ? $"{khz / 1000}.{khz % 1000 / 10:00}"
-        : Format(khz)!;
+    private static string Format(UH1HRadio radio, int khz) =>
+        radio == UH1HRadio.Fm ? RadioText.TwoDecimals(khz) : RadioText.ThreeDecimals(khz);
 
     /// <summary>
     /// The text on the panel. The UHF and the VHF NAV tune in 50 kHz steps and their windows show
     /// two decimals (251.05), so the panel does too; the others show three.
     /// </summary>
-    private static string Display(UH1HRadio radio, int? khz) => radio is UH1HRadio.Uhf or UH1HRadio.Nav && khz is int k
-        ? $"{k / 1000}.{k % 1000 / 10:00}"
-        : Format(khz);
-
-    /// <summary>123450 to "123.450": the decimal point rides on the digit before it.</summary>
-    private static string Format(int? khz) =>
-        khz is int k ? $"{k / 1000}.{k % 1000:000}" : string.Empty;
+    private static string Display(UH1HRadio radio, int? khz) => khz switch
+    {
+        null => string.Empty,
+        int k when radio is UH1HRadio.Uhf or UH1HRadio.Nav => RadioText.TwoDecimals(k),
+        int k => RadioText.ThreeDecimals(k),
+    };
 }

@@ -130,19 +130,24 @@ internal abstract class FrontpanelRenderer
         }
     }
 
+    /// <param name="lcdBacklight">
+    /// The display brightness when the cockpit has a knob for this panel alone. It wins over
+    /// both the segment brightness and the fallback.
+    /// </param>
     protected void ApplyBrightness(
         FlightDeckState model,
         byte fallbackPanelBacklight = 127,
         byte fallbackLcdBacklight = 255,
-        byte fallbackLedBacklight = 255)
+        byte fallbackLedBacklight = 255,
+        byte? lcdBacklight = null)
     {
         if (model.ConsoleBrightness is byte b)
         {
             var segment = PercentToByte(model.SegmentBrightnessPercent);
-            ApplyDeviceBrightness(b, segment, segment);
+            ApplyDeviceBrightness(b, lcdBacklight ?? segment, segment);
         }
         else
-            ApplyDeviceBrightness(fallbackPanelBacklight, fallbackLcdBacklight, fallbackLedBacklight);
+            ApplyDeviceBrightness(fallbackPanelBacklight, lcdBacklight ?? fallbackLcdBacklight, fallbackLedBacklight);
     }
 
     private static byte PercentToByte(int percent)

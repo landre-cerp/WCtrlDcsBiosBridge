@@ -312,7 +312,7 @@ Populate these in `RegisterFrontpanelControls()`. Renderers read whatever proper
 | `ClockUtcTime` | `string?` | UTC time as `"HHMMSS"` (e.g. `"123456"` = 12:34:56). |
 | `ClockChrono` | `string?` | Chronograph as `"MMSS"` (e.g. `"0145"` = 1 min 45 s). |
 | `ClockElapsedTime` | `string?` | Elapsed time as `"HHMM"` (e.g. `"0012"` = 12 min). |
-| `RadioPanel` | `RadioPanelState?` | Active/standby frequencies and key handling for the RMP32 (see the UH-1H). |
+| `RadioPanel` | `RadioPanelState?` | Active/standby frequencies and key handling for the RMP32 (see the UH-1H and the F-14B). |
 | `ConsoleBrightness` | `byte?` | Cockpit console backlight, 0–255. |
 | `SegmentBrightnessPercent` | `int` | 7-segment display brightness, 0–100 (default 100). |
 

@@ -323,7 +323,12 @@ public static class LedDefaults
                 new SignalDefault(FlightDeckSignal.GearWarning,
                     "PLT_GEAR_L_OFF_L", "PLT_GEAR_NOSE_OFF_L", "PLT_GEAR_R_OFF_L"),
             },
-
+            // The RMP32's keys pick the radio shown: VHF1 the pilot's ARC-159, VHF2 the RIO's ARC-182.
+            ComputedSignals = new Dictionary<FlightDeckSignal, string>
+            {
+                [FlightDeckSignal.RadioSlot1] = "RMP VHF1 key",
+                [FlightDeckSignal.RadioSlot2] = "RMP VHF2 key",
+            },
         },
     };
 

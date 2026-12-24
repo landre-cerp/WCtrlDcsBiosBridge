@@ -58,9 +58,11 @@ backlights over to you: your bindings and the built-in defaults keep switching L
 | PFP3N / PFP4 / PFP7 | CALL (DSPY on the PFP4 and PFP7), FAIL, MSG, OFST, EXEC |
 | RMP-32 | SEL, and the triangle above VHF1, VHF2, VHF3, LOAD, HF1, HF2, AM, NAV, VOR, ILS, GLS, MLS, ADF |
 
-The RMP-32 lights nothing on most aircraft until you bind it. The **UH-1H** is the exception:
-the VHF1, VHF2 and VHF3 triangles show which radio the intercom selector points at (FM, UHF
-and VHF AM, in the selector's order), and the ADF or NAV triangle lights while the panel shows that radio.
+The RMP-32 lights nothing on most aircraft until you bind it, with two exceptions. On the
+**F-14B** and **F-14B(U)**, the VHF1 or VHF2 triangle shows which radio the panel is on: the
+pilot's ARC-159 or the RIO's ARC-182. On the **UH-1H**, the VHF1, VHF2 and VHF3 triangles show
+which radio the intercom selector points at (FM, UHF and VHF AM, in the selector's order), and
+the ADF or NAV triangle lights while the panel shows that radio.
 
 The PDC-3 has no LEDs of its own and is not listed.
 
