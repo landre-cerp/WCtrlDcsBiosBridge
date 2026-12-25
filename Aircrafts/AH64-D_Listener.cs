@@ -1,4 +1,5 @@
-﻿using WwDevicesDotNet;
+﻿using DCS_BIOS;
+using WwDevicesDotNet;
 
 namespace WCtrlDcsBiosBridge.Aircrafts;
 
@@ -94,7 +95,49 @@ internal class AH64D_Listener : AircraftListener
         }
     }
 
-    protected override void RegisterFrontpanelControls() { }
+    protected override void RegisterFrontpanelControls() => RegisterRadioPanel();
+
+    // The RMP32 radio panel. It reads the EUFD on its own: the CDU pages' handlers only exist when a CDU
+    // does. Both seats show the same radios, but each EUFD has its own brightness and can be off.
+    private void RegisterRadioPanel()
+    {
+        AH64D_RadioState[] seats = [new(), new()];
+        var shown = new AH64D_RadioState();
+        var panel = new RadioPanelState();
+        var radio = new AH64D_RmpRadio(
+            shown,
+            panel,
+            (control, value) => DCSBIOS.Send("AH64D_RMP", $"{control} {value}\n"),
+            FlightDeck.SetSignal,
+            () => Environment.TickCount64);
+        FlightDeck.RadioPanel = panel;
+
+        var seat = _seatPosition;
+
+        void Show()
+        {
+            seats[seat].Rows.CopyTo(shown.Rows, 0);
+            shown.Brightness = seats[seat].Brightness;
+        }
+
+        void Watch(Action change) => radio.Update(() => { change(); Show(); });
+
+        foreach (var (prefix, state) in new[] { ("PLT", seats[PLT_SEAT]), ("CPG", seats[CPG_SEAT]) })
+        {
+            for (var i = 0; i < state.Rows.Length; i++)
+            {
+                var row = i;
+                RegisterStr($"{prefix}_EUFD_LINE{8 + row}", s => Watch(() => state.Rows[row] = s));
+            }
+
+            RegisterLight($"{prefix}_EUFD_BRT", (ctrl, v) => Watch(() => state.Brightness = (byte)(v * 255 / ctrl.MaxValue)));
+        }
+
+        if (_switchWithSeat)
+            RegisterUInt("SEAT_POSITION", v => Watch(() => seat = v == CPG_SEAT ? CPG_SEAT : PLT_SEAT));
+
+        Watch(() => { });
+    }
 
     private void ApplyBrightness(int rawValue)
     {

@@ -65,6 +65,7 @@ frequency, through the DED's T-ILS page. On the **A-10C**, VHF1 is the ARC-210 (
 an aircraft without it), VHF2 the UHF, VHF3 the VHF FM and the ILS key the ILS: the rings tune the
 standby frequency, or change the channel on a preset. With the ARC-210 shown, the AM key switches it
 between AM and FM, and is lit on AM. The ADF key is lit while the UHF or the VHF FM shown is in ADF.
+On the **AH-64D**, VHF1, VHF2, VHF3, HF1 and HF2 show and tune the VHF, UHF, FM1, FM2 and HF radios.
 See each aircraft's page for specifics.
 
 **LEDs** are yours to assign: on the **LEDs** tab, bind any DCS-BIOS indicator of the aircraft

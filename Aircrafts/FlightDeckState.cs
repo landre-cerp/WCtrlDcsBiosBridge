@@ -73,6 +73,8 @@ internal class FlightDeckState
             case FlightDeckSignal.RadioSlot1: RadioSlot1 = on; break;
             case FlightDeckSignal.RadioSlot2: RadioSlot2 = on; break;
             case FlightDeckSignal.RadioSlot3: RadioSlot3 = on; break;
+            case FlightDeckSignal.RadioSlot4: RadioSlot4 = on; break;
+            case FlightDeckSignal.RadioSlot5: RadioSlot5 = on; break;
             case FlightDeckSignal.RadioAdf: RadioAdf = on; break;
             case FlightDeckSignal.RadioNav: RadioNav = on; break;
             case FlightDeckSignal.RadioIls: RadioIls = on; break;
@@ -103,6 +105,8 @@ internal class FlightDeckState
         FlightDeckSignal.RadioSlot1 => RadioSlot1,
         FlightDeckSignal.RadioSlot2 => RadioSlot2,
         FlightDeckSignal.RadioSlot3 => RadioSlot3,
+        FlightDeckSignal.RadioSlot4 => RadioSlot4,
+        FlightDeckSignal.RadioSlot5 => RadioSlot5,
         FlightDeckSignal.RadioAdf => RadioAdf,
         FlightDeckSignal.RadioNav => RadioNav,
         FlightDeckSignal.RadioIls => RadioIls,
@@ -151,6 +155,8 @@ internal class FlightDeckState
     public bool? RadioSlot1 { get; set; }
     public bool? RadioSlot2 { get; set; }
     public bool? RadioSlot3 { get; set; }
+    public bool? RadioSlot4 { get; set; }
+    public bool? RadioSlot5 { get; set; }
     public bool? RadioAdf { get; set; }
     public bool? RadioNav { get; set; }
     public bool? RadioIls { get; set; }

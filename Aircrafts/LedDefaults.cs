@@ -27,12 +27,14 @@ public enum FlightDeckSignal
     BrkFanHot,
 
     /// <summary>
-    /// The radio shown on a radio panel's first, second and third communication key (VHF1, VHF2
-    /// and VHF3 on the RMP32) is the one the aircraft has selected.
+    /// The radio of a radio panel's first to fifth communication key (VHF1, VHF2, VHF3, HF1 and
+    /// HF2 on the RMP32) is the one shown.
     /// </summary>
     RadioSlot1,
     RadioSlot2,
     RadioSlot3,
+    RadioSlot4,
+    RadioSlot5,
 
     /// <summary>A radio panel is showing the ADF, or a radio that is in its ADF mode.</summary>
     RadioAdf,
@@ -198,6 +200,16 @@ public static class LedDefaults
         // AH-64D
         [46] = new AircraftLedDefaults
         {
+            // The RMP32's keys pick the radio shown, in the EUFD's order.
+            ComputedSignals = new Dictionary<FlightDeckSignal, string>
+            {
+                [FlightDeckSignal.RadioSlot1] = "RMP VHF1 key",
+                [FlightDeckSignal.RadioSlot2] = "RMP VHF2 key",
+                [FlightDeckSignal.RadioSlot3] = "RMP VHF3 key",
+                [FlightDeckSignal.RadioSlot4] = "RMP HF1 key",
+                [FlightDeckSignal.RadioSlot5] = "RMP HF2 key",
+                [FlightDeckSignal.RadioSquelch] = "squelch of the radio shown",
+            },
             McduLeds = new[]
             {
                 new McduLedDefault(McduLed.Fail, "PLT_MASTER_CAUTION_L"),

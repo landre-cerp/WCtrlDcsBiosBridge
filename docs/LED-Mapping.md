@@ -69,8 +69,11 @@ ADF triangle while the UHF or the VHF FM it shows is in ADF. On the **UH-1H**, t
 VHF3 triangles show which radio the intercom selector points at (FM, UHF and VHF AM, in the
 selector's order), and the ADF or NAV triangle lights while the panel shows that radio.
 
-On the **A-10C**, **F-14B**, **F-14B(U)** and **UH-1H**, SEL is lit while the squelch of the radio
-shown is on. The UH-1H's VHF AM never lights it: DCS-BIOS has no squelch switch for that radio.
+On the **AH-64D**, the VHF1, VHF2, VHF3, HF1 or HF2 triangle shows which radio the panel is on: VHF,
+UHF, FM1, FM2 or HF.
+
+On the **A-10C**, **AH-64D**, **F-14B**, **F-14B(U)** and **UH-1H**, SEL is lit while the squelch of
+the radio shown is on. The UH-1H's VHF AM never lights it: DCS-BIOS has no squelch switch for that radio.
 
 The PDC-3 has no LEDs of its own and is not listed.
 

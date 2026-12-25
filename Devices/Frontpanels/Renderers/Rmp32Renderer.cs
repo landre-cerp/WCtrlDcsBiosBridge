@@ -65,6 +65,8 @@ internal class Rmp32Renderer : FrontpanelRenderer
             Control.Vhf1 => RadioPanelKey.ShowComm1,
             Control.Vhf2 => RadioPanelKey.ShowComm2,
             Control.Vhf3 => RadioPanelKey.ShowComm3,
+            Control.Hf1 => RadioPanelKey.ShowComm4,
+            Control.Hf2 => RadioPanelKey.ShowComm5,
             _ => null,
         };
 
