@@ -247,4 +247,44 @@ public class FA18CRmpRadioTests
         Assert.Empty(rig.Sent);
         Assert.True(rig.Deck.GetSignal(FlightDeckSignal.RadioSlot1));
     }
+
+    [Fact]
+    public void SwapOnAPresetReachedFromManualLeavesTheRingsWorking()
+    {
+        var rig = new Rig();
+        rig.Comm2.Channel = Manual;
+        rig.Comm2.Freq = "305.875";
+        rig.Radio.Refresh();
+
+        void Aircraft(int channel, string freq)
+        {
+            rig.Now += 1_500;
+            rig.Comm2.Channel = channel;
+            rig.Comm2.Freq = freq;
+            rig.Radio.Refresh();
+        }
+
+        rig.Comm2.Channel = 14;
+        rig.Radio.Refresh();
+        rig.Comm2.Channel = Manual;
+        rig.Radio.Refresh();
+        rig.Press(RadioPanelKey.ShowComm2, RadioPanelKey.CoarseUp, RadioPanelKey.Swap);
+        Assert.Equal(new[] { ("COMM2", "306.875") }, rig.Sent);
+        Aircraft(Manual, "306.875");
+
+        rig.Sent.Clear();
+        rig.Press(RadioPanelKey.Sync);
+        Assert.Equal(Steps(Knob2, "DEC", 8), rig.Sent);
+        Aircraft(14, "260.000");
+
+        rig.Sent.Clear();
+        rig.Press(RadioPanelKey.Swap);
+        Assert.Empty(rig.Sent);
+        Assert.Equal(("CH  14", "260.000"), rig.Shown);
+
+        rig.Press(RadioPanelKey.FineUp);
+        Assert.Equal(new[] { (Knob2, "INC") }, rig.Sent);
+        Aircraft(15, "263.000");
+        Assert.Equal(("CH  15", "263.000"), rig.Shown);
+    }
 }
