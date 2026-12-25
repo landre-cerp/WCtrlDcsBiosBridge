@@ -165,7 +165,7 @@ public static class LedCatalog
     };
 
     // The SEL lamp, then the triangle above each key, in panel order. An aircraft that drives its radio
-    // panel lights the three communication keys, AM, NAV, ILS and ADF, and SEL for the squelch; the rest
+    // panel lights the communication keys, AM, NAV, ILS and ADF, and SEL for the squelch; the rest
     // stay dark until bound.
     private static readonly IReadOnlyList<LedDescriptor> _rmp32 = new[]
     {
@@ -174,8 +174,8 @@ public static class LedCatalog
         Rmp("Vhf2", "VHF2", Rmp32Led.Vhf2, FlightDeckSignal.RadioSlot2),
         Rmp("Vhf3", "VHF3", Rmp32Led.Vhf3, FlightDeckSignal.RadioSlot3),
         Rmp("Load", "LOAD", Rmp32Led.Load),
-        Rmp("Hf1",  "HF1",  Rmp32Led.Hf1),
-        Rmp("Hf2",  "HF2",  Rmp32Led.Hf2),
+        Rmp("Hf1",  "HF1",  Rmp32Led.Hf1, FlightDeckSignal.RadioSlot4),
+        Rmp("Hf2",  "HF2",  Rmp32Led.Hf2, FlightDeckSignal.RadioSlot5),
         Rmp("Am",   "AM",   Rmp32Led.Am, FlightDeckSignal.RadioAm),
         Rmp("Nav",  "NAV",  Rmp32Led.Nav, FlightDeckSignal.RadioNav),
         Rmp("Vor",  "VOR",  Rmp32Led.Vor),

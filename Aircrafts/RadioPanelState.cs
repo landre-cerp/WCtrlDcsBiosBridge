@@ -48,6 +48,12 @@ internal enum RadioPanelKey
 
     /// <summary>The third communication key (VHF3).</summary>
     ShowComm3,
+
+    /// <summary>The fourth communication key (HF1).</summary>
+    ShowComm4,
+
+    /// <summary>The fifth communication key (HF2).</summary>
+    ShowComm5,
 }
 
 /// <summary>
