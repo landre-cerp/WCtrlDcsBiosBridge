@@ -42,6 +42,32 @@ internal sealed class A10C_RadioState
     /// <summary>ARC210_ACTIVE_CHANNEL, on the radio's preset page.</summary>
     public string ArcChannel { get; set; } = "";
 
+    /// <summary>
+    /// The brightness of the ARC-210's screen, 0-255. DCS-BIOS exports the presses of its two buttons but
+    /// not the level, so it is counted from the maximum.
+    /// </summary>
+    public byte ArcBrightness { get; private set; } = 255;
+
+    // 16 levels: 15 presses from one end to the other (counted in the simulator).
+    private const int BrightnessStep = 17;
+
+    private bool _brighterHeld;
+    private bool _dimmerHeld;
+
+    /// <summary>ARC210_BRIGHT_INC: a press is one step, however often it is reported.</summary>
+    public void PressBrighter(bool pressed)
+    {
+        if (pressed && !_brighterHeld) ArcBrightness = (byte)Math.Min(255, ArcBrightness + BrightnessStep);
+        _brighterHeld = pressed;
+    }
+
+    /// <summary>ARC210_BRIGHT_DEC.</summary>
+    public void PressDimmer(bool pressed)
+    {
+        if (pressed && !_dimmerHeld) ArcBrightness = (byte)Math.Max(0, ArcBrightness - BrightnessStep);
+        _dimmerHeld = pressed;
+    }
+
     /// <summary>ARC210_SQUELCH is on.</summary>
     public bool ArcSquelch { get; set; }
 
@@ -83,7 +109,8 @@ internal sealed class A10C_RadioState
 /// channel they change the channel. While the ARC-210 is shown, the AM key is lit on AM and presses the
 /// radio's AM/FM button. The ADF key is lit while the UHF or the VHF FM shown is in its ADF position,
 /// and does nothing. The ARC-210's ADF position has no function in DCS.
-/// SEL is lit while the squelch of the radio shown is on.
+/// SEL is lit while the squelch of the radio shown is on. The displays follow the brightness buttons of the
+/// ARC-210 whichever radio is shown: the others have none.
 /// </summary>
 /// <remarks>
 /// DCS-BIOS has no frequency control for these radios, so SWAP turns their selectors. Those of the
@@ -266,6 +293,7 @@ internal sealed class A10C_RmpRadio
             FlightDeckSignal.RadioAm,
             shown == Radio.Arc210 && TuningOf(shown) != Tuning.Off && _state.ArcModulation.Trim() == "AM");
 
+        _panel.Brightness = _state.ArcPresent ? _state.ArcBrightness : null;
         _setSignal(FlightDeckSignal.RadioSquelch, TuningOf(shown) != Tuning.Off && SquelchOn(shown));
 
         var active = ActiveKhz(shown);

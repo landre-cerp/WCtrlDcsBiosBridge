@@ -428,4 +428,39 @@ public class A10CRmpRadioTests
         rig.Radio.Update(() => rig.State.UhfFunction = 0);
         Assert.False(rig.Deck.RadioSquelch);
     }
+
+    [Fact]
+    public void TheDisplaysFollowTheArc210sBrightnessButtons()
+    {
+        var rig = new Rig();
+        Assert.Equal((byte)255, rig.Panel.Brightness);
+
+        // Reported twice while held: still one press.
+        rig.Radio.Update(() => rig.State.PressDimmer(true));
+        rig.Radio.Update(() => rig.State.PressDimmer(true));
+        rig.Radio.Update(() => rig.State.PressDimmer(false));
+        Assert.Equal((byte)238, rig.Panel.Brightness);
+
+        // The same whichever radio is shown.
+        rig.Press(RadioPanelKey.ShowComm2);
+        Assert.Equal((byte)238, rig.Panel.Brightness);
+
+        for (var i = 0; i < 14; i++)
+        {
+            rig.Radio.Update(() => rig.State.PressDimmer(true));
+            rig.Radio.Update(() => rig.State.PressDimmer(false));
+        }
+        Assert.Equal((byte)0, rig.Panel.Brightness);
+
+        rig.Radio.Update(() => rig.State.PressBrighter(true));
+        Assert.Equal((byte)17, rig.Panel.Brightness);
+    }
+
+    [Fact]
+    public void WithoutTheArc210ThePanelKeepsItsOwnBrightness()
+    {
+        var rig = new Rig();
+        rig.Radio.Update(() => rig.State.ArcPresent = false);
+        Assert.Null(rig.Panel.Brightness);
+    }
 }
