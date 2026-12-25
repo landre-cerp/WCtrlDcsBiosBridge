@@ -24,7 +24,9 @@ internal partial class A10C_Listener : AircraftListener
     // multi-use: registered in both RegisterCduControls and RegisterFrontpanelControls
     private DCSBIOSOutput? _CONSOLE_BRT;
 
-    private PacedCommandQueue? _radioWheelSteps;
+    private A10C_RmpRadio? _rmpRadio;
+    private Timer? _rmpTimer;
+    private PacedCommandQueue? _rmpButtons;
 
     private int[] pressureDigits = new int[4];
     private int[] altitudeDigits = new int[3];
@@ -222,13 +224,14 @@ internal partial class A10C_Listener : AircraftListener
         var state = new A10C_RadioState();
         var panel = new RadioPanelState();
         void Send(string control, string value) => DCSBIOS.Send("A10C_RMP", $"{control} {value}\n");
-        _radioWheelSteps = new PacedCommandQueue(Send, A10C_RmpRadio.WheelStepInterval);
+        _rmpButtons = new PacedCommandQueue(Send, A10C_RmpRadio.ButtonInterval);
         var radio = new A10C_RmpRadio(
             state,
             panel,
             Send,
-            steps => _radioWheelSteps.Replace(steps),
+            commands => _rmpButtons.Replace(commands),
             FlightDeck.SetSignal);
+        _rmpRadio = radio;
         FlightDeck.RadioPanel = panel;
 
         void Watch(string control, Action<int> update) =>
@@ -270,6 +273,7 @@ internal partial class A10C_Listener : AircraftListener
         Watch("ILS_KHZ", v => state.IlsKhz = v);
 
         radio.Refresh();
+        _rmpTimer = new Timer(_ => radio.Tick(), null, A10C_RmpRadio.TickInterval, A10C_RmpRadio.TickInterval);
     }
     
     private static string ReplaceSpecialChars(string data) =>
@@ -420,7 +424,9 @@ internal partial class A10C_Listener : AircraftListener
         {
             if (CduDevice != null)
                 CduDevice.KeyDown -= HandleKeyDown;
-            _radioWheelSteps?.Dispose();
+            _rmpTimer?.Dispose();
+            _rmpRadio?.Stop();
+            _rmpButtons?.Dispose();
 
             // The receiver is shared across every listener that wants the feed (other CDUs
             // on the same or a different aircraft may still be reading it), so unsubscribe

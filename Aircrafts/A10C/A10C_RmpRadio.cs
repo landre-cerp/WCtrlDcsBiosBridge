@@ -77,9 +77,10 @@ internal sealed class A10C_RadioState
 /// </summary>
 /// <remarks>
 /// DCS-BIOS has no frequency control for these radios, so SWAP turns their selectors. Those of the
-/// ARC-210, the UHF and the ILS take a position; the wheels of the two ARC-186 only take steps.
-/// Switch positions and bands come from the DCS cockpit files. Checked in the simulator, except the
-/// VHF AM of an aircraft without the ARC-210.
+/// ARC-210, the UHF and the ILS take a position. The wheels of the two ARC-186 only take steps, and drop
+/// one that comes before the last has finished turning: <see cref="Tick"/> sends them one by one, each
+/// worked out from where the cockpit says the wheel is. Switch positions and bands come from the DCS
+/// cockpit files. Checked in the simulator, except the VHF AM of an aircraft without the ARC-210.
 /// </remarks>
 internal sealed class A10C_RmpRadio
 {
@@ -106,11 +107,18 @@ internal sealed class A10C_RmpRadio
     public static readonly string[] UhfSelectors =
         ["UHF_100MHZ_SEL", "UHF_10MHZ_SEL", "UHF_1MHZ_SEL", "UHF_POINT1MHZ_SEL", "UHF_POINT25_SEL"];
 
-    /// <summary>
-    /// The time between two steps of a wheel. The UH-1H's knobs dropped steps sent every 100 ms and
-    /// took them all at 150 ms. At this pace these wheels lose none (checked in the simulator).
-    /// </summary>
-    public static readonly TimeSpan WheelStepInterval = TimeSpan.FromMilliseconds(200);
+    /// <summary>The time between a button's press and its release.</summary>
+    public static readonly TimeSpan ButtonInterval = TimeSpan.FromMilliseconds(200);
+
+    /// <summary>How often <see cref="Tick"/> is to be called.</summary>
+    public static readonly TimeSpan TickInterval = TimeSpan.FromMilliseconds(50);
+
+    // The time between two steps of each wheel. Measured in the simulator: at 200 ms some are lost and at
+    // 250 ms none, except on the last wheel, which still loses some at 500 ms.
+    private static readonly long[] WheelStepMs = [250, 250, 250, 550];
+
+    // The wheels go round without a stop (checked in the simulator).
+    private static readonly int[] WheelPositions = [13, 10, 10, 4];
 
     private const int UhfAdf = 3;
     private const int VhfDf = 2;
@@ -125,8 +133,10 @@ internal sealed class A10C_RmpRadio
     // one channel (checked in the simulator).
     private const int ArcChannelStep = 6_554;
 
-    // How long a swap has to show in the cockpit. The longest, nine steps of a wheel, takes two seconds.
-    private const long SwapSettleMs = 4_000;
+    // How long a swap has to show in the cockpit: selectors are set at once, while a wheel takes up to
+    // a second and a half, more if steps are lost.
+    private const long SelectorSettleMs = 1_000;
+    private const long WheelSettleMs = 8_000;
 
     // How long the last UHF channel asked for counts as the current one.
     private const long PresetSettleMs = 1_000;
@@ -141,12 +151,20 @@ internal sealed class A10C_RmpRadio
     private readonly StandbyFrequencies<Radio> _standby = new(BandOf);
     private readonly Dictionary<Radio, (int Khz, long Until)> _swapping = new();
 
+    // When each wheel of a radio can take its next step.
+    private readonly Dictionary<Radio, long[]> _wheelReadyAt = new()
+    {
+        [Radio.VhfAm] = new long[4],
+        [Radio.VhfFm] = new long[4],
+    };
+
+    private bool _stopped;
     private Key _key = Key.Comm1;
     private (int Preset, long Until)? _pendingPreset;
 
     /// <param name="send">Sends a DCS-BIOS command: the control id and its argument.</param>
     /// <param name="sendPaced">
-    /// Sends wheel steps, and a button's press and release, those of one control <see cref="WheelStepInterval"/> apart.
+    /// Sends a button's press and release, <see cref="ButtonInterval"/> apart.
     /// </param>
     /// <param name="setSignal">Lights the panel's key LEDs: which radio is shown.</param>
     /// <param name="nowMs">A millisecond clock.</param>
@@ -181,6 +199,26 @@ internal sealed class A10C_RmpRadio
     public void Refresh()
     {
         lock (_gate) RefreshLocked();
+    }
+
+    /// <summary>Sends the wheel steps that are due. Call every <see cref="TickInterval"/>.</summary>
+    public void Tick()
+    {
+        lock (_gate)
+        {
+            if (_stopped) return;
+
+            foreach (var radio in _swapping.Keys.ToList())
+            {
+                if (_wheelReadyAt.ContainsKey(radio) && StillSwapping(radio)) TurnWheels(radio, _swapping[radio].Khz);
+            }
+        }
+    }
+
+    /// <summary>Turns no wheel any more.</summary>
+    public void Stop()
+    {
+        lock (_gate) _stopped = true;
     }
 
     private Radio Shown => _key switch
@@ -338,7 +376,7 @@ internal sealed class A10C_RmpRadio
         if (target == active) return;
 
         _standby.Set(radio, active);
-        _swapping[radio] = (target, _nowMs() + SwapSettleMs);
+        _swapping[radio] = (target, _nowMs() + (_wheelReadyAt.ContainsKey(radio) ? WheelSettleMs : SelectorSettleMs));
 
         switch (radio)
         {
@@ -348,11 +386,8 @@ internal sealed class A10C_RmpRadio
             case Radio.Uhf:
                 SetSelectors(UhfSelectors, target / 100_000 - 2, target);
                 break;
-            case Radio.VhfAm:
-                TurnWheels("VHFAM_FREQ", _state.VhfAm, target);
-                break;
-            case Radio.VhfFm:
-                TurnWheels("VHFFM_FREQ", _state.VhfFm, target);
+            case Radio.VhfAm or Radio.VhfFm:
+                TurnWheels(radio, target);
                 break;
             case Radio.Ils:
                 var khz = target % 1_000;
@@ -369,27 +404,35 @@ internal sealed class A10C_RmpRadio
     }
 
     /// <summary>
-    /// Never past the last position of a wheel: whether they go round is not known, and this way
-    /// works either way.
+    /// One step, the shorter way round, of each wheel that is not where it should be and has finished its
+    /// last one.
     /// </summary>
-    private void TurnWheels(string control, A10C_VhfState vhf, int khz)
+    private void TurnWheels(Radio radio, int khz)
     {
+        var (control, vhf) = radio == Radio.VhfAm ? ("VHFAM_FREQ", _state.VhfAm) : ("VHFFM_FREQ", _state.VhfFm);
         int[] positions = [khz / 10_000 - 3, khz / 1_000 % 10, khz / 100 % 10, khz % 100 / 25];
+        var readyAt = _wheelReadyAt[radio];
+        var now = _nowMs();
 
-        var steps = new List<(string Control, string Value)>();
         for (var i = 0; i < positions.Length; i++)
         {
-            var delta = positions[i] - vhf.Wheels[i];
-            for (var n = 0; n < Math.Abs(delta); n++) steps.Add(($"{control}{i + 1}", delta > 0 ? "INC" : "DEC"));
-        }
+            if (positions[i] == vhf.Wheels[i] || now < readyAt[i]) continue;
 
-        _sendPaced(steps);
+            var count = WheelPositions[i];
+            var up = (positions[i] - vhf.Wheels[i] + count) % count;
+            _send($"{control}{i + 1}", up <= count / 2 ? "INC" : "DEC");
+            readyAt[i] = now + WheelStepMs[i];
+        }
     }
 
     private bool StillSwapping(Radio radio)
     {
         if (!_swapping.TryGetValue(radio, out var swap)) return false;
-        if (ActiveKhz(radio) != swap.Khz && _nowMs() < swap.Until) return true;
+
+        // The pilot turned the radio off or to another mode: it is left alone.
+        var now = _nowMs();
+        var turning = _wheelReadyAt.TryGetValue(radio, out var readyAt) && readyAt.Any(at => now < at);
+        if (TuningOf(radio) == Tuning.Manual && now < swap.Until && (turning || ActiveKhz(radio) != swap.Khz)) return true;
 
         _swapping.Remove(radio);
         return false;

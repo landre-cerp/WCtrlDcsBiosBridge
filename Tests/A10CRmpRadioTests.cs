@@ -6,8 +6,8 @@ namespace WCtrlDcsBiosBridge.Tests;
 public class A10CRmpRadioTests
 {
     /// <summary>
-    /// The panel wired to a small model of the cockpit: selectors take a position, wheels a step
-    /// and stop at their ends.
+    /// The panel wired to a small model of the cockpit: selectors take a position, wheels a step. A wheel
+    /// takes 200 ms to turn one step, the last one 500 ms, and drops a step that comes in the meantime.
     /// </summary>
     private sealed class Rig
     {
@@ -23,7 +23,12 @@ public class A10CRmpRadioTests
         public readonly A10C_RmpRadio Radio;
         public long Now = 10_000;
 
+        /// <summary>One wheel step in so many is lost.</summary>
+        public int LoseOneIn = int.MaxValue;
+
         private readonly int[] _arc = [1, 2, 4, 0, 0];
+        private readonly Dictionary<string, long> _turningUntil = new();
+        private int _steps;
 
         public Rig()
         {
@@ -42,12 +47,16 @@ public class A10CRmpRadioTests
             foreach (var key in keys) Panel.Press(key);
         }
 
-        /// <summary>The cockpit takes the commands sent so far, and reports back.</summary>
-        public void Answer()
+        /// <summary>The cockpit takes the commands as they are sent, and reports back.</summary>
+        public void Answer(int ms = 5_000)
         {
-            foreach (var (control, value) in Sent) Apply(control, value);
-            Sent.Clear();
-            Radio.Refresh();
+            for (var end = Now + ms; Now < end; Now += 50)
+            {
+                Radio.Tick();
+                foreach (var (control, value) in Sent) Apply(control, value);
+                Sent.Clear();
+                Radio.Refresh();
+            }
         }
 
         private static void SetVhf(A10C_VhfState vhf, params int[] wheels)
@@ -72,8 +81,11 @@ public class A10CRmpRadioTests
             {
                 var vhf = control.StartsWith("VHFAM") ? State.VhfAm : State.VhfFm;
                 var wheel = control[^1] - '1';
-                int[] last = [12, 9, 9, 3];
-                vhf.Wheels[wheel] = Math.Clamp(vhf.Wheels[wheel] + (value == "INC" ? 1 : -1), 0, last[wheel]);
+                if (_turningUntil.TryGetValue(control, out var until) && Now < until) return;
+                if (++_steps % LoseOneIn == 0) return;
+                _turningUntil[control] = Now + (wheel == 3 ? 500 : 200);
+                int[] count = [13, 10, 10, 4];
+                vhf.Wheels[wheel] = (vhf.Wheels[wheel] + (value == "INC" ? 1 : -1) + count[wheel]) % count[wheel];
             }
         }
     }
@@ -149,16 +161,44 @@ public class A10CRmpRadioTests
         Assert.Equal("111.95", rig.Panel.Active);
     }
 
+    [Theory]
+    [InlineData(int.MaxValue, 1_000)]
+    [InlineData(4, 3_000)]
+    public void TheWheelsArriveTheShorterWayRoundEvenWhenStepsAreLost(int loseOneIn, int ms)
+    {
+        var rig = new Rig { LoseOneIn = loseOneIn };
+        rig.Radio.Update(() => new[] { 0, 0, 0, 0 }.CopyTo(rig.State.VhfFm.Wheels, 0));   // 30.000
+        rig.Press(RadioPanelKey.ShowComm3);
+        for (var i = 0; i < 40; i++) rig.Press(RadioPanelKey.CoarseUp);
+        rig.Press(RadioPanelKey.FineDown);
+
+        rig.Press(RadioPanelKey.Swap);
+        rig.Answer(ms);
+        Assert.Equal(("69.975", "30.000"), rig.Shown);
+
+        rig.Press(RadioPanelKey.Swap);
+        rig.Answer(ms);
+        Assert.Equal(("30.000", "69.975"), rig.Shown);
+    }
+
     [Fact]
-    public void WheelsTakeOneStepPerPosition()
+    public void TheWheelsStopWhenTheRadioLeavesManualOrThePanelStops()
     {
         var rig = new Rig();
-        rig.Press(RadioPanelKey.ShowComm3, RadioPanelKey.CoarseDown, RadioPanelKey.FineDown, RadioPanelKey.Swap);  // 32.975
+        rig.Press(RadioPanelKey.ShowComm3, RadioPanelKey.CoarseUp, RadioPanelKey.CoarseUp, RadioPanelKey.Swap);
+        rig.Sent.Clear();
+        rig.Radio.Update(() => rig.State.VhfFm.Dial = 3);
+        rig.Now += 1_000;
+        rig.Radio.Tick();
+        Assert.Empty(rig.Sent);
 
-        Assert.Equal(2, rig.Sent.Count(s => s == ("VHFFM_FREQ2", "DEC")));
-        Assert.Equal(9, rig.Sent.Count(s => s == ("VHFFM_FREQ3", "INC")));
-        Assert.Equal(3, rig.Sent.Count(s => s == ("VHFFM_FREQ4", "INC")));
-        Assert.Equal(14, rig.Sent.Count);
+        rig.Radio.Update(() => rig.State.VhfFm.Dial = 2);
+        rig.Press(RadioPanelKey.CoarseUp, RadioPanelKey.Swap);
+        rig.Sent.Clear();
+        rig.Radio.Stop();
+        rig.Now += 1_000;
+        rig.Radio.Tick();
+        Assert.Empty(rig.Sent);
     }
 
     [Fact]
@@ -171,7 +211,7 @@ public class A10CRmpRadioTests
         rig.Press(RadioPanelKey.Swap);
         Assert.Empty(rig.Sent);
 
-        rig.Now += 5_000;
+        rig.Now += 9_000;
         rig.Press(RadioPanelKey.CoarseUp, RadioPanelKey.Swap);
         Assert.NotEmpty(rig.Sent);
     }
