@@ -71,6 +71,8 @@ internal class UH1H_Listener : AircraftListener
         RegisterUInt("VHFFM_FREQ2", v => Watch(() => _state.FmD2 = (int)v));
         RegisterUInt("VHFFM_FREQ3", v => Watch(() => _state.FmD3 = (int)v));
         RegisterUInt("VHFFM_FREQ4", v => Watch(() => _state.FmD4 = (int)v));
+        RegisterUInt("UHF_SQUELCH_SW", v => Watch(() => _state.UhfSquelch = v != 0));
+        RegisterUInt("VHFFM_SQUELCH", v => Watch(() => _state.FmSquelch = (int)v));
         RegisterUInt("VHFFM_MODE", v => Watch(() => _state.FmMode = (VhfFmMode)v));
 
         RegisterUInt("VHFNAV_PWR", v => Watch(() => _state.NavPwr = v != 0));

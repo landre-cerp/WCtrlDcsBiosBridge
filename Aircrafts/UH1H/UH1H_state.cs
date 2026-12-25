@@ -37,6 +37,12 @@ internal class UH1H_State
     public int FmD4 = 0;   // 50kHz step:   0→'0', 1→'5'
     public VhfFmMode FmMode = VhfFmMode.OFF;
 
+    /// <summary>VHFFM_SQUELCH: 0 DIS, 1 CARR, 2 TONE.</summary>
+    public int FmSquelch;
+
+    /// <summary>UHF_SQUELCH_SW is on.</summary>
+    public bool UhfSquelch;
+
     public string FmFreq =>
         $"{FmD1 + 3}{FmD2}.{FmD3}{(FmD4 == 0 ? '0' : '5')}";
 

@@ -242,12 +242,14 @@ internal partial class A10C_Listener : AircraftListener
         Watch("ARC210_PRESENT", v => state.ArcPresent = v != 0);
         Watch("ARC210_MASTER", v => state.ArcMaster = v);
         Watch("ARC210_SEC_SW", v => state.ArcSecondary = v);
+        Watch("ARC210_SQUELCH", v => state.ArcSquelch = v != 0);
         WatchText("ARC210_FREQUENCY", v => state.ArcFreq = v);
         WatchText("ARC210_MODULATION", v => state.ArcModulation = v);
         WatchText("ARC210_ACTIVE_CHANNEL", v => state.ArcChannel = v);
 
         Watch("UHF_FUNCTION", v => state.UhfFunction = v);
         Watch("UHF_MODE", v => state.UhfMode = v);
+        Watch("UHF_SQUELCH", v => state.UhfSquelch = v != 0);
         Watch("UHF_PRESET_SEL", v => state.UhfPreset = v);
         WatchText("UHF_FREQUENCY", v => state.UhfFreq = v);
         for (int i = 0; i < A10C_RmpRadio.UhfSelectors.Length; i++)
@@ -260,6 +262,7 @@ internal partial class A10C_Listener : AircraftListener
         {
             Watch($"{name}_MODE", v => vhf.Mode = v);
             Watch($"{name}_FREQEMER", v => vhf.Dial = v);
+            Watch($"{name}_SQUELCH", v => vhf.Squelch = v);
             Watch($"{name}_PRESET", v => vhf.Preset = v);
             for (int i = 0; i < vhf.Wheels.Length; i++)
             {
