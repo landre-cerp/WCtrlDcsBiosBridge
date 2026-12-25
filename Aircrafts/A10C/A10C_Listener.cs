@@ -29,8 +29,6 @@ internal partial class A10C_Listener : AircraftListener
     private PacedCommandQueue? _rmpButtons;
 
     private int[] pressureDigits = new int[4];
-    private int[] altitudeDigits = new int[3];
-    private int altitudeFine;
 
     private bool _clockShowsEt;
     private string _clockHh = "00";
@@ -153,30 +151,19 @@ internal partial class A10C_Listener : AircraftListener
                 FlightDeck.SegmentBrightnessPercent = Math.Min(100, FlightDeck.SegmentBrightnessPercent + BRT_STEP);
         });
 
-        RegisterUInt("HDG_DEG", v => FlightDeck.Heading = (int)v);
+        RegisterActualValues(speed: false, altitude: false);
 
         RegisterUInt("VVI", v => FlightDeck.VerticalSpeed = ConvertVviToVerticalSpeed((int)v));
 
-        RegisterUInt("ALT_10000FT_CNT", (ctrl, v) =>
+        double tenThousandsDrum = 0, thousandsDrum = 0, altitudePointer = 0;
+        void WatchAltimeter(string control, Action<double> update) => RegisterUInt(control, (ctrl, v) =>
         {
-            altitudeDigits[2] = ConvertDrumPositionToDigit(v, ctrl.MaxValue);
-            FlightDeck.Altitude = CombineAltitude();
+            update((double)v / ctrl.MaxValue);
+            FlightDeck.Altitude = A10C_Altimeter.ToFeet(tenThousandsDrum, thousandsDrum, altitudePointer);
         });
-        RegisterUInt("ALT_1000FT_CNT", (ctrl, v) =>
-        {
-            altitudeDigits[1] = ConvertDrumPositionToDigit(v, ctrl.MaxValue);
-            FlightDeck.Altitude = CombineAltitude();
-        });
-        RegisterUInt("ALT_100FT_CNT", (ctrl, v) =>
-        {
-            altitudeDigits[0] = ConvertDrumPositionToDigit(v, ctrl.MaxValue);
-            FlightDeck.Altitude = CombineAltitude();
-        });
-        RegisterUInt("ALT_100FT", (ctrl, v) =>
-        {
-            altitudeFine = ConvertPointerPositionToFineAltitude(v, ctrl.MaxValue);
-            FlightDeck.Altitude = CombineAltitude();
-        });
+        WatchAltimeter("ALT_10000FT_CNT", v => tenThousandsDrum = v);
+        WatchAltimeter("ALT_1000FT_CNT", v => thousandsDrum = v);
+        WatchAltimeter("ALT_100FT", v => altitudePointer = v);
 
         var pressureNames = new[] { "ALT_PRESSURE0", "ALT_PRESSURE1", "ALT_PRESSURE2", "ALT_PRESSURE3" };
         for (int i = 0; i < pressureNames.Length; i++)
@@ -189,7 +176,8 @@ internal partial class A10C_Listener : AircraftListener
             });
         }
 
-        RegisterActualValues(heading: false, altitude: false);
+        RegisterUInt("AIRSPEED_NEEDLE", (ctrl, v) =>
+            FlightDeck.Speed = A10C_AirspeedScale.ToKnots(v, ctrl.MaxValue));
 
         RegisterStr("CLOCK_ETC", s =>
         {
@@ -313,17 +301,6 @@ internal partial class A10C_Listener : AircraftListener
                pressureDigits[0];
     }
 
-    private int CombineAltitude()
-    {
-        // Combine altitude components
-        // altitudeDigits[0] contains the visible 100 ft counter digit.
-        // altitudeFine contains the pointer-derived 0-99 ft portion inside the current 100 ft band.
-        return altitudeDigits[2] * 10000 +
-               altitudeDigits[1] * 1000 +
-               altitudeDigits[0] * 100 +
-               altitudeFine;
-    }
-    
     private int ConvertDrumPositionToDigit(uint position, int maxValue)
     {
         // A-10C altimeter uses rotating drum displays
@@ -339,16 +316,6 @@ internal partial class A10C_Listener : AircraftListener
         int digit = (int)Math.Round(rotationPercentage * 10) % 10;
         
         return digit;
-    }
-    
-    private int ConvertPointerPositionToFineAltitude(uint position, int maxValue)
-    {
-        // The 100 ft pointer sweeps through a full 1000 ft each revolution.
-        // Use it only for the fine portion inside the current 100 ft drum band.
-        double rotationPercentage = (double)position / maxValue;
-
-        int altitudeWithinThousand = (int)Math.Round(rotationPercentage * 1000) % 1000;
-        return altitudeWithinThousand % 100;
     }
     
     private int ConvertVviToVerticalSpeed(int rawValue)
