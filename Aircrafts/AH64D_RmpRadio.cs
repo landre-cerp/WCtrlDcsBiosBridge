@@ -26,10 +26,13 @@ internal sealed class AH64D_RadioState
     /// The primary frequency. Read here rather than from the radio's own control, which drifts by a
     /// few hundred hertz: 134.001 for 134.000. Null while the EUFD is blank.
     /// </summary>
-    public int? Khz(AH64DRadio radio)
+    public int? Khz(AH64DRadio radio) => RadioText.ParseMhz(ActiveText(radio));
+
+    /// <summary>The same as the EUFD writes it, to 100 Hz on the HF.</summary>
+    public string? ActiveText(AH64DRadio radio)
     {
         var row = Rows[(int)radio];
-        return row.Length < 18 ? null : RadioText.ParseMhz(row.Substring(9, 8));
+        return row.Length < 18 ? null : row.Substring(9, 8).Trim();
     }
 
     /// <summary>
@@ -95,7 +98,7 @@ internal sealed class AH64D_RmpRadio
     private readonly Dictionary<AH64DRadio, int> _tuned = new();
 
     // The swaps the EUFD does not show yet: the frequency asked for, and the one it replaces.
-    private readonly Dictionary<AH64DRadio, (int Target, int Old, long Until)> _swapping = new();
+    private readonly Dictionary<AH64DRadio, (string Target, int Old, long Until)> _swapping = new();
 
     private AH64DRadio _shown = AH64DRadio.Vhf;
 
@@ -132,7 +135,7 @@ internal sealed class AH64D_RmpRadio
         foreach (var radio in Enum.GetValues<AH64DRadio>())
         {
             if (_state.StandbyText(radio) is string text) _eufdStandby[radio] = text;
-            if (_swapping.TryGetValue(radio, out var swap) && (_state.Khz(radio) == swap.Target || _nowMs() >= swap.Until))
+            if (_swapping.TryGetValue(radio, out var swap) && (SameFrequency(_state.ActiveText(radio), swap.Target) || _nowMs() >= swap.Until))
                 _swapping.Remove(radio);
         }
 
@@ -225,14 +228,26 @@ internal sealed class AH64D_RmpRadio
     {
         if (_swapping.ContainsKey(_shown)) return;
 
-        var target = Standby(active);
-        if (target == active) return;
+        string? target;
+        if (_tuned.TryGetValue(_shown, out var tuned))
+        {
+            if (tuned == active) return;
+            _tuned.Remove(_shown);
+            target = RadioText.ThreeDecimals(tuned);
+        }
+        else
+        {
+            // The EUFD's own text keeps the 100 Hz digit of an HF frequency.
+            if (!_eufdStandby.TryGetValue(_shown, out target) || SameFrequency(target, _state.ActiveText(_shown))) return;
+        }
 
-        // The EUFD's own text keeps the 100 Hz digit of an HF frequency.
-        var text = _tuned.Remove(_shown) ? RadioText.ThreeDecimals(target) : _eufdStandby[_shown];
         _swapping[_shown] = (target, active, _nowMs() + SwapSettleMs);
-        _send(ControlOf(_shown), text);
+        _send(ControlOf(_shown), target);
     }
+
+    /// <summary>To 100 Hz, the last digit of the HF: "3.001" is "3.0010", but not "3.0011".</summary>
+    private static bool SameFrequency(string? a, string? b) =>
+        a != null && b != null && a.TrimEnd('0') == b.TrimEnd('0');
 
     private static string ControlOf(AH64DRadio radio) => radio switch
     {

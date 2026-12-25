@@ -128,6 +128,34 @@ public class AH64DRmpRadioTests
     }
 
     [Fact]
+    public void AnHfStandby100HzAwayIsStillSwapped()
+    {
+        var rig = new Rig();
+        void Hf(string active, string standby) => rig.Radio.Update(() =>
+            rig.State.Rows[4] = $" ==HF *   {active,7}A MAN      LOW        {standby,7}A MAN     ");
+        rig.Press(RadioPanelKey.ShowComm5);
+
+        Hf("2.0000", "2.0001");
+        rig.Press(RadioPanelKey.Swap);
+        Assert.Equal(("HF_RADIO", "2.0001"), Assert.Single(rig.Sent));
+
+        // Not again until the EUFD shows it, to the last digit.
+        Hf("2.0000", "2.0001");
+        rig.Press(RadioPanelKey.Swap);
+        Assert.Single(rig.Sent);
+
+        Hf("2.0001", "2.0000");
+        rig.Press(RadioPanelKey.Swap);
+        Assert.Equal(("HF_RADIO", "2.0000"), rig.Sent[^1]);
+        Assert.Equal(2, rig.Sent.Count);
+
+        // A copy of the active is the active.
+        Hf("2.0004", "3.0000");
+        rig.Press(RadioPanelKey.Sync, RadioPanelKey.Swap);
+        Assert.Equal(2, rig.Sent.Count);
+    }
+
+    [Fact]
     public void ThePresetPageHidesTheStandbyWithoutLosingIt()
     {
         var rig = new Rig();
