@@ -47,8 +47,8 @@ internal class Pap3Renderer : FrontpanelRenderer
 
     public override void RenderLeds(FlightDeckState model)
     {
-        // The Boeing autopilot legends have no semantic equivalent — nothing in a DCS module
-        // means "CMD A" — so every lit LED here comes from a user binding.
+        // The Boeing autopilot legends have no semantic equivalent, so every lit LED here comes
+        // from the aircraft's own panel defaults or from a user binding.
         var mask = BuildLeds(model, _leds, LedDeviceFamily.Pap3);
         if (LedsChanged(mask)) SendLeds(_leds);
     }

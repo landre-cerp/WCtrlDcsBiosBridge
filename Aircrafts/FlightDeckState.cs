@@ -129,6 +129,12 @@ internal class FlightDeckState
     public int? PltCourse { get; set; }
     public int? CplCourse { get; set; }
 
+    /// <summary>The autopilot mode selected holds the heading.</summary>
+    public bool HeadingHold { get; set; }
+
+    /// <summary>The autopilot mode selected holds the altitude.</summary>
+    public bool AltitudeHold { get; set; }
+
 
     /// <summary>
     /// Barometric pressure in inHg * 100 (FCU convention, e.g. 2992 for 29.92 inHg).

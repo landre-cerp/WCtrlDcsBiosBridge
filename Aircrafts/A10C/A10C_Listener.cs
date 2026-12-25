@@ -179,6 +179,13 @@ internal partial class A10C_Listener : AircraftListener
         RegisterUInt("AIRSPEED_NEEDLE", (ctrl, v) =>
             FlightDeck.Speed = A10C_AirspeedScale.ToKnots(v, ctrl.MaxValue));
 
+        // 0 is ALT, 1 ALT/HDG, 2 PATH.
+        RegisterUInt("LASTE_AP_MODE", v =>
+        {
+            FlightDeck.HeadingHold = v == 1;
+            FlightDeck.AltitudeHold = v is 0 or 1;
+        });
+
         RegisterStr("CLOCK_ETC", s =>
         {
             var mode = s.Trim();

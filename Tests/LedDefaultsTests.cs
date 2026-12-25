@@ -275,6 +275,39 @@ public class LedDefaultsTests
         Assert.False(defaults.For(LedDeviceFamily.Pap3, "Vnav").Exists);
     }
 
+    [Theory]
+    [InlineData(0u, "AltHold")]
+    [InlineData(1u, "HdgSel")]
+    [InlineData(2u, "Vs")]
+    public void TheA10CLightsOnlyTheSelectedAutopilotMode(uint position, string led)
+    {
+        var modes = LedDefaults.ForDisplayName("A-10C").PanelLeds.Where(l => l.Control == "LASTE_AP_MODE");
+
+        Assert.Equal(new[] { led }, modes.Where(l => l.IsLit(position)).Select(l => l.Led));
+    }
+
+    [Fact]
+    public void TheEditorNamesTheA10CsPanelDefaults()
+    {
+        var defaults = LedDefaults.ForDisplayName("A-10C");
+
+        Assert.Equal("LASTE_AP_MODE = 2", defaults.For(LedDeviceFamily.Pap3, "Vs").Describe());
+        Assert.Equal("LASTE_EAC", defaults.For(LedDeviceFamily.Pap3, "AtArm").Describe());
+        Assert.Equal("LASTE_EAC", defaults.For(LedDeviceFamily.FcuEfis, "AThr").Describe());
+        Assert.False(defaults.For(LedDeviceFamily.Pap3, "CmdA").Exists);
+        Assert.False(defaults.For(LedDeviceFamily.FcuEfis, "Ap1").Exists);
+    }
+
+    [Fact]
+    public void ALedWithoutAPositionLightsOnAnythingButZero()
+    {
+        var led = new PanelLedDefault(LedDeviceFamily.Pap3, "AtArm", "LASTE_EAC");
+
+        Assert.False(led.IsLit(0));
+        Assert.True(led.IsLit(1));
+        Assert.True(led.IsLit(2));
+    }
+
     [Fact]
     public void ADefaultPanelLedLightsAndAUserBindingOverridesIt()
     {

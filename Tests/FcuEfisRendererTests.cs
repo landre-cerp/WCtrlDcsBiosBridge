@@ -1,0 +1,40 @@
+using WCtrlDcsBiosBridge.Aircrafts;
+using WCtrlDcsBiosBridge.Devices.Frontpanels;
+using WCtrlDcsBiosBridge.Devices.Frontpanels.Renderers;
+using WwDevicesDotNet;
+using WwDevicesDotNet.Winctrl.FcuAndEfis;
+using Xunit;
+
+namespace WCtrlDcsBiosBridge.Tests;
+
+public class FcuEfisRendererTests
+{
+    private sealed class FakeAdapter : IFrontpanelAdapter
+    {
+        public FcuEfisState? Last;
+
+        public IFrontpanelCapabilities Capabilities => throw new NotSupportedException();
+        public string DisplayName => "Fake";
+        public bool IsConnected => true;
+        public void UpdateDisplay(IFrontpanelState state) => Last = (FcuEfisState)state;
+        public void UpdateLeds(IFrontpanelLeds leds) { }
+        public void SetBrightness(byte panelBacklight, byte lcdBacklight, byte ledBacklight) { }
+        public void Reset() { }
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void TheDotsShowWhatTheAutopilotModeHolds(bool heading, bool altitude)
+    {
+        var adapter = new FakeAdapter();
+        var renderer = new FcuEfisRenderer(new[] { adapter }, manageLighting: false);
+
+        renderer.RenderDisplay(new FlightDeckState { HeadingHold = heading, AltitudeHold = altitude });
+
+        Assert.Equal(heading, adapter.Last!.HeadingManaged);
+        Assert.Equal(altitude, adapter.Last.AltitudeManaged);
+        Assert.False(adapter.Last.SpeedManaged);
+    }
+}

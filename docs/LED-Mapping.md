@@ -9,7 +9,7 @@ shows the control it already follows, greyed out. Bind something of your own and
 that LED; clear the row and the built-in comes back. The FCU/EFIS and PAP3 legends start empty
 on most aircraft, because nothing in an A-10C means "AP1" — those light only once you say
 what they should follow. The C-130J is the exception: it lights most of the PAP3
-[out of the box](C-130J-Setup.md#pap3-lamps).
+[out of the box](C-130J-Setup.md#pap3-lamps). The A-10C lights [a few](#the-a-10cs-autopilot-modes).
 
 A built-in can watch more than one control: the F-14B's gear warning lights when any of three
 OFF lights does, and shows as *PLT_GEAR_L_OFF_L +2*. A few are worked out in code instead —
@@ -79,6 +79,20 @@ The PDC-3 has no LEDs of its own and is not listed.
 
 The editor lists the MCDU and the PFPs together, under **MCDU / PFP**; the lamps only a PFP
 carries are tagged *(PFP)*.
+
+## The A-10C's autopilot modes
+
+| LASTE panel | PAP3 | FCU |
+|---|---|---|
+| mode switch on PATH | V/S | no dot |
+| mode switch on ALT/HDG | HDG SEL | the dots beside the heading and the altitude |
+| mode switch on ALT | ALT HOLD | the dot beside the altitude |
+| EAC armed | A/T ARM | A/THR |
+
+The FCU's dots are part of its display and cannot be bound.
+
+These show the mode selected, not that the autopilot is flying: DCS-BIOS does not say whether it is
+engaged, so CMD A and AP1 stay dark. The HUD shows it.
 
 ## The file
 
