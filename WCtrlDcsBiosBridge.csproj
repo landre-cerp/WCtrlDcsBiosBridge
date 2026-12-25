@@ -18,6 +18,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <!-- Collection expressions passed as read-only interfaces: only matters when trimming or
+         compiling AOT, and this app does neither. -->
+    <NoWarn>$(NoWarn);CsWinRT1032</NoWarn>
     <DefaultItemExcludes>$(DefaultItemExcludes);Tests\**;libs\**;DcsBios\**</DefaultItemExcludes>
   </PropertyGroup>
 
