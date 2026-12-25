@@ -189,7 +189,7 @@ internal partial class A10C_Listener : AircraftListener
             });
         }
 
-        RegisterUInt("IAS_US_INT", v => FlightDeck.Speed = (int)v);
+        RegisterActualValues(heading: false, altitude: false);
 
         RegisterStr("CLOCK_ETC", s =>
         {
