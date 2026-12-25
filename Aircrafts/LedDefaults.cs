@@ -251,6 +251,12 @@ public static class LedDefaults
                 new SignalDefault(FlightDeckSignal.GearRightDown, "LIGHT_GEAR_R"),
                 new SignalDefault(FlightDeckSignal.GearWarning, "LIGHT_GEAR_WARN"),
             },
+            // The RMP32's keys pick the radio shown: VHF1 is COM 1 (UHF), VHF2 COM 2 (VHF).
+            ComputedSignals = new Dictionary<FlightDeckSignal, string>
+            {
+                [FlightDeckSignal.RadioSlot1] = "RMP VHF1 key",
+                [FlightDeckSignal.RadioSlot2] = "RMP VHF2 key",
+            },
             McduLeds = new[]
             {
                 new McduLedDefault(McduLed.Fail, "LIGHT_MASTER_CAUTION"),

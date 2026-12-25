@@ -1,4 +1,5 @@
-﻿using DCS_BIOS.EventArgs;
+﻿using DCS_BIOS;
+using DCS_BIOS.EventArgs;
 using WwDevicesDotNet;
 
 namespace WCtrlDcsBiosBridge.Aircrafts;
@@ -13,6 +14,9 @@ internal partial class F16C_Listener : AircraftListener
     private readonly Key _dedDisplayKey;
     private readonly Key _navDisplayKey;
     private readonly Key _rwrDisplayKey;
+
+    private F16C_RmpRadio? _rmpRadio;
+    private Timer? _rmpTimer;
 
     public F16C_Listener(UserOptions options)
         : base(AircraftRegistry.F16C, options)
@@ -88,13 +92,44 @@ internal partial class F16C_Listener : AircraftListener
     protected override void RegisterFrontpanelControls()
     {
         // Gear lights and the master caution are declared in LedDefaults.
+
+        RegisterRadioPanel();
+    }
+
+    private void RegisterRadioPanel()
+    {
+        var state = new F16C_RadioState();
+        var panel = new RadioPanelState();
+        var radio = new F16C_RmpRadio(
+            state,
+            panel,
+            (control, value) => DCSBIOS.Send("F16C_RMP", $"{control} {value}\n"),
+            FlightDeck.SetSignal);
+        _rmpRadio = radio;
+        FlightDeck.RadioPanel = panel;
+
+        void Watch(Action update) => radio.Update(update);
+
+        RegisterStr("UHF_RADIO", v => Watch(() => state.UhfFreq = v));
+        RegisterStr("VHF_RADIO", v => Watch(() => state.VhfFreq = v));
+        RegisterStr("DED_L1", v => Watch(() => state.DedLine1 = v));
+        RegisterStr("DED_L3", v => Watch(() => state.DedLine3 = v));
+        RegisterUInt("COMM1_PWR_KNB", v => Watch(() => state.UhfOn = v > 0));
+        RegisterUInt("COMM2_PWR_KNB", v => Watch(() => state.VhfOn = v > 0));
+
+        RegisterLight("PRI_DATA_DISPLAY_BRT_KNB", (ctrl, v) => panel.Brightness = (byte)(v * 255 / ctrl.MaxValue));
+
+        radio.Refresh();
+        _rmpTimer = new Timer(_ => radio.Tick(), null, F16C_RmpRadio.TickInterval, F16C_RmpRadio.TickInterval);
     }
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing && CduDevice != null)
+        if (disposing)
         {
-            CduDevice.KeyDown -= HandleKeyDown;
+            _rmpTimer?.Dispose();
+            _rmpRadio?.Stop();
+            if (CduDevice != null) CduDevice.KeyDown -= HandleKeyDown;
         }
 
         base.Dispose(disposing);
