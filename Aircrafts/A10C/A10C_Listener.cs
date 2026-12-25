@@ -242,6 +242,8 @@ internal partial class A10C_Listener : AircraftListener
         Watch("ARC210_PRESENT", v => state.ArcPresent = v != 0);
         Watch("ARC210_MASTER", v => state.ArcMaster = v);
         Watch("ARC210_SEC_SW", v => state.ArcSecondary = v);
+        RegisterLight("ARC210_BRIGHT_INC", v => radio.Update(() => state.PressBrighter(v != 0)));
+        RegisterLight("ARC210_BRIGHT_DEC", v => radio.Update(() => state.PressDimmer(v != 0)));
         Watch("ARC210_SQUELCH", v => state.ArcSquelch = v != 0);
         WatchText("ARC210_FREQUENCY", v => state.ArcFreq = v);
         WatchText("ARC210_MODULATION", v => state.ArcModulation = v);
