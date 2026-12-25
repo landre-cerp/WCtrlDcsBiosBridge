@@ -56,7 +56,8 @@ public class F16CRmpRadioTests
 
             State.UhfFreq = UhfFreq;
             State.VhfFreq = VhfFreq;
-            State.DedLine1 = OtherPage ?? (_com != null ? "     UHF     BOTH       "
+            State.DedLine1 = OtherPage ?? (_com == "ICP_COM1_BTN" ? "     UHF     BOTH       "
+                : _com != null ? "        VHF  ON         "
                 : $" UHF {Mark(2)}{Field(Uhf, UhfFreq)}  STPT {Mark(0)}  1 ");
             State.DedLine3 = OtherPage ?? (_com != null ? "             *     5*   "
                 : $" VHF {Mark(1)}{Field(Vhf, VhfFreq)}     3:00:27 ");
@@ -274,6 +275,78 @@ public class F16CRmpRadioTests
         rig.Press(RadioPanelKey.FineUp, RadioPanelKey.Sync, RadioPanelKey.Swap);
 
         Assert.Equal(("243.000", ""), rig.Shown);
+        Assert.Empty(rig.Sent);
+    }
+
+    [Fact]
+    public void ALateFirstTickDropsTheStepsAndLeavesTheArrow()
+    {
+        var rig = new Rig();
+        rig.Press(RadioPanelKey.FineUp);
+        rig.Now += 4_000;
+        rig.Run(3_000);
+
+        Assert.Empty(rig.Sent);
+    }
+
+    [Fact]
+    public void LeavingTheComPageCancelsTheChannelBeingTyped()
+    {
+        var rig = new Rig { Uhf = null };
+        rig.Report();
+        rig.Press(RadioPanelKey.Sync);
+        rig.Run(70);
+        rig.OtherPage = "        LIST         a  ";
+        rig.Report();
+        rig.Run(2_000);
+
+        Assert.Equal(new[] { ("ICP_COM1_BTN", "1"), ("ICP_COM1_BTN", "0") }, rig.Sent);
+    }
+
+    [Fact]
+    public void TheChannelIsTypedOnTheVhfPageToo()
+    {
+        var rig = new Rig { Vhf = null, VhfFreq = "123.350" };
+        rig.Report();
+        rig.Press(RadioPanelKey.ShowComm2, RadioPanelKey.Sync);
+        rig.Run(1_500);
+
+        Assert.Equal(7, rig.Vhf);
+    }
+
+    [Fact]
+    public void ARingTurnedBeforeTheDedAnswersThePushTunesTheStandby()
+    {
+        var rig = new Rig();
+        rig.Press(RadioPanelKey.Sync, RadioPanelKey.FineUp);
+        rig.Report();
+        rig.Run(2_000);
+
+        Assert.Equal(("254.000", "254.025"), rig.Shown);
+        Assert.Equal(new[] { ("UHF_RADIO", "254.000") }, rig.Sent);
+    }
+
+    [Fact]
+    public void AFrequencyDcsDidNotTakeLeavesTheChannelShown()
+    {
+        var rig = new Rig();
+        rig.Press(RadioPanelKey.Sync);
+        rig.Uhf = 5;
+        rig.Now += 1_500;
+        rig.Report();
+
+        Assert.Equal(("CH   5", "254.000"), rig.Shown);
+    }
+
+    [Fact]
+    public void AStoppedRadioIgnoresTheKeys()
+    {
+        var rig = new Rig { Uhf = null };
+        rig.Report();
+        rig.Press(RadioPanelKey.FineUp);
+        rig.Radio.Stop();
+        rig.Press(RadioPanelKey.Swap);
+
         Assert.Empty(rig.Sent);
     }
 

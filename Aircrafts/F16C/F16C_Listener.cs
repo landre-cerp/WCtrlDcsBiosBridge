@@ -108,7 +108,7 @@ internal partial class F16C_Listener : AircraftListener
         _rmpRadio = radio;
         FlightDeck.RadioPanel = panel;
 
-        void Watch(Action update) { update(); radio.Refresh(); }
+        void Watch(Action update) => radio.Update(update);
 
         RegisterStr("UHF_RADIO", v => Watch(() => state.UhfFreq = v));
         RegisterStr("VHF_RADIO", v => Watch(() => state.VhfFreq = v));

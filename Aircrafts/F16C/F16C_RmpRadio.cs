@@ -60,6 +60,10 @@ internal sealed class F16C_RmpRadio
     // How long the DED has to show the arrow moved before the key is pressed again.
     private const long ArrowAnswerMs = 500;
 
+    // How long the DED has to open the radio's page, and to show a radio on manual.
+    private const long ComPageAnswerMs = 500;
+    private const long ManualAnswerMs = 1_000;
+
     // How long the channel turned to counts as the current one: the DED answers late.
     private const long PresetSettleMs = 1_000;
 
@@ -98,6 +102,9 @@ internal sealed class F16C_RmpRadio
 
         /// <summary>The channel the steps already sent lead to.</summary>
         public (int Preset, long Until)? Sent { get; set; }
+
+        /// <summary>Until when a frequency just set counts as manual, whatever the DED says.</summary>
+        public long? ManualUntil { get; set; }
     }
 
     private readonly object _gate = new();
@@ -116,6 +123,9 @@ internal sealed class F16C_RmpRadio
     // The key Tick has pressed and releases on its next turn, and the buttons waiting for theirs.
     private (string Control, string Released)? _held;
     private readonly Queue<string> _buttons = new();
+
+    // The radio whose page the buttons are for, and until when that page may still be opening.
+    private (Radio Radio, long Until)? _typing;
 
     // The channel asked for with the rings, and when they last moved.
     private (Radio Radio, int Preset)? _target;
@@ -145,7 +155,20 @@ internal sealed class F16C_RmpRadio
         _panel.KeyHandler = OnKey;
     }
 
-    /// <summary>Recomputes the displays. Call after any cockpit value they depend on changes.</summary>
+    /// <summary>
+    /// Changes the cockpit state, then recomputes the displays, with <see cref="Tick"/> kept out:
+    /// it must not see the DED change page halfway through.
+    /// </summary>
+    public void Update(Action change)
+    {
+        lock (_gate)
+        {
+            change();
+            RefreshLocked();
+        }
+    }
+
+    /// <summary>Recomputes the displays.</summary>
     public void Refresh()
     {
         lock (_gate) RefreshLocked();
@@ -163,9 +186,9 @@ internal sealed class F16C_RmpRadio
                 _held = null;
                 _send(control, released);
             }
-            else if (_buttons.TryDequeue(out var button))
+            else if (_buttons.Count > 0)
             {
-                Press(button, "1", "0");
+                TypeNext();
             }
             else
             {
@@ -174,12 +197,13 @@ internal sealed class F16C_RmpRadio
         }
     }
 
-    /// <summary>Sends nothing more, except the release of a key left pressed.</summary>
+    /// <summary>Sends nothing more, whatever key is pressed, except the release of one left pressed.</summary>
     public void Stop()
     {
         lock (_gate)
         {
             _stopped = true;
+            _buttons.Clear();
             if (_held is var (control, released)) _send(control, released);
             _held = null;
         }
@@ -211,6 +235,11 @@ internal sealed class F16C_RmpRadio
         if (field.Contains('.'))
         {
             radio.Mode = Mode.Manual;
+            radio.ManualUntil = null;
+        }
+        else if (_nowMs() < radio.ManualUntil)
+        {
+            // Not yet on the DED: it still has the channel the radio is leaving.
         }
         else if (int.TryParse(field, out var preset) && preset is >= 1 and <= PresetCount)
         {
@@ -228,6 +257,8 @@ internal sealed class F16C_RmpRadio
     {
         lock (_gate)
         {
+            if (_stopped) return;
+
             switch (key)
             {
                 case RadioPanelKey.ShowComm1:
@@ -321,6 +352,7 @@ internal sealed class F16C_RmpRadio
     {
         _send(radio.FrequencyControl, RadioText.ThreeDecimals(khz));
         radio.Mode = Mode.Manual;
+        radio.ManualUntil = _nowMs() + ManualAnswerMs;
         radio.Sent = null;
     }
 
@@ -333,6 +365,34 @@ internal sealed class F16C_RmpRadio
         _buttons.Enqueue(radio.ComButton);
         foreach (var digit in $"{radio.LastPreset}") _buttons.Enqueue($"ICP_BTN_{digit}");
         _buttons.Enqueue("ICP_ENTR_BTN");
+        _typing = (radio, 0);
+    }
+
+    /// <summary>
+    /// The next button of the channel being typed. All but the first are for the radio's page: they
+    /// are dropped if the pilot opens another one, where they would change something else.
+    /// </summary>
+    private void TypeNext()
+    {
+        if (_typing is not var (radio, until)) return;
+
+        if (_buttons.Peek() == radio.ComButton)
+        {
+            if (!OnMainPage)
+            {
+                _buttons.Clear();
+                return;
+            }
+
+            _typing = (radio, _nowMs() + ComPageAnswerMs);
+        }
+        else if (!IsOnComPage(radio))
+        {
+            if (!OnMainPage || _nowMs() >= until) _buttons.Clear();
+            return;
+        }
+
+        Press(_buttons.Dequeue(), "1", "0");
     }
 
     /// <summary>One key towards the channel asked for, or towards putting the arrow back.</summary>
@@ -361,7 +421,7 @@ internal sealed class F16C_RmpRadio
         }
 
         if (_target is var (radio, preset)) TurnTo(radio, preset, arrow);
-        else if (now - _lastDetentMs >= ArrowReturnMs) ReturnArrow(arrow);
+        else if (_arrowHome is Arrow home && now - _lastDetentMs >= ArrowReturnMs) ReturnArrow(arrow, home);
     }
 
     private void TurnTo(Radio radio, int preset, Arrow arrow)
@@ -397,11 +457,11 @@ internal sealed class F16C_RmpRadio
         radio.Sent = (next, _nowMs() + PresetSettleMs);
     }
 
-    private void ReturnArrow(Arrow arrow)
+    private void ReturnArrow(Arrow arrow, Arrow home)
     {
         // An arrow that is not where the bridge left it was moved by the pilot: it stays there.
-        if (arrow == _arrowHome || arrow != _arrowLeftAt) _arrowHome = null;
-        else MoveArrow(arrow, _arrowHome!.Value);
+        if (arrow == home || arrow != _arrowLeftAt) _arrowHome = null;
+        else MoveArrow(arrow, home);
     }
 
     private void MoveArrow(Arrow from, Arrow to)
@@ -441,6 +501,11 @@ internal sealed class F16C_RmpRadio
 
     private bool IsOnMainPage(Radio radio) =>
         Line(radio) is { Length: >= 12 } line && line.StartsWith($" {radio.Name} ", StringComparison.Ordinal);
+
+    /// <summary>The radio's own page: "     UHF     BOTH       " or "        VHF  ON         ".</summary>
+    private bool IsOnComPage(Radio radio) =>
+        !IsOnMainPage(_uhf)
+        && _state.DedLine1.TrimStart().StartsWith($"{radio.Name} ", StringComparison.Ordinal);
 
     private string Line(Radio radio) => radio == _uhf ? _state.DedLine1 : _state.DedLine3;
 
