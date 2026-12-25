@@ -32,6 +32,9 @@ internal sealed class F14_RadioState
     /// <summary>PLT_UHF1_FREQ_MODE: 0 PRESET, 1 MANUAL, 2 GUARD.</summary>
     public int UhfFreqMode { get; set; } = 1;
 
+    /// <summary>PLT_UHF1_SQUELCH is on.</summary>
+    public bool UhfSquelch { get; set; }
+
     /// <summary>PLT_UHF1_BRIGHTNESS, 0-255. Null until the cockpit reports it.</summary>
     public byte? UhfBrightness { get; set; }
 
@@ -47,6 +50,12 @@ internal sealed class F14_RadioState
     /// <summary>RIO_VUHF_FREQ_MODE: 0 243, 1 MAN, 2 G, 3 PRESET, 4 READ, 5 LOAD.</summary>
     public int VuhfFreqMode { get; set; } = 1;
 
+    /// <summary>RIO_VUHF_FM_AM is on AM (1); 0 is FM.</summary>
+    public bool VuhfAm { get; set; }
+
+    /// <summary>RIO_VUHF_SQUELCH is on.</summary>
+    public bool VuhfSquelch { get; set; }
+
     /// <summary>RIO_VUHF_BRIGHTNESS, 0-255. Null until the cockpit reports it.</summary>
     public byte? VuhfBrightness { get; set; }
 }
@@ -55,7 +64,8 @@ internal sealed class F14_RadioState
 /// Drives a two-display radio panel (the RMP32) on the F-14B and F-14B(U). No cockpit switch
 /// says which radio is being worked on, so the panel's keys do: VHF1 shows the pilot's ARC-159
 /// and VHF2 the RIO's ARC-182. The rings tune a standby local to the bridge, and SWAP exchanges
-/// it with the radio's frequency. The displays follow the brightness knob of the radio shown.
+/// it with the radio's frequency. The displays follow the brightness knob of the radio shown, and
+/// SEL its squelch switch. AM is lit while the ARC-182 shown has its AM/FM switch on AM.
 /// </summary>
 /// <remarks>
 /// DCS-BIOS sets both radios to an absolute frequency (<c>UHF_FREQ</c>, <c>VUHF_FREQ</c>). The
@@ -113,6 +123,13 @@ internal sealed class F14_RmpRadio
         // The key of the radio shown stays lit when that radio is off: it is the selection.
         _setSignal(FlightDeckSignal.RadioSlot1, _shown == F14Radio.Uhf);
         _setSignal(FlightDeckSignal.RadioSlot2, _shown == F14Radio.Vuhf);
+
+        _setSignal(
+            FlightDeckSignal.RadioSquelch,
+            !IsOff && (_shown == F14Radio.Uhf ? _state.UhfSquelch : _state.VuhfSquelch));
+
+        // Only the ARC-182 has an AM/FM switch.
+        _setSignal(FlightDeckSignal.RadioAm, !IsOff && _shown == F14Radio.Vuhf && _state.VuhfAm);
 
         _panel.Brightness = _shown == F14Radio.Uhf ? _state.UhfBrightness : _state.VuhfBrightness;
 

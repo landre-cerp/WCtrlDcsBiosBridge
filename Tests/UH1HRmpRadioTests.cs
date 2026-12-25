@@ -735,4 +735,34 @@ public class UH1HRmpRadioTests
         Assert.Equal("123.450", panel.Standby);
         Assert.Empty(sent);
     }
+
+    [Theory]
+    [InlineData(Uhf, true, 0, true)]
+    [InlineData(Uhf, false, 1, false)]
+    [InlineData(Fm, true, 0, false)]
+    [InlineData(Fm, false, 1, true)]
+    [InlineData(Fm, false, 2, true)]
+    [InlineData(VhfAm, true, 1, false)]
+    public void SelFollowsTheSquelchOfTheRadioShown(int intMode, bool uhfSquelch, int fmSquelch, bool lit)
+    {
+        var deck = new FlightDeckState();
+        var (state, panel, radio, _) = Create(deck);
+        state.IntMode = intMode;
+        state.UhfFunction = UHFFunctionDial.TR;
+        state.UhfSquelch = uhfSquelch;
+        state.FmMode = VhfFmMode.TR;
+        state.FmSquelch = fmSquelch;
+        radio.Refresh();
+        Assert.Equal(lit, deck.RadioSquelch);
+
+        // The ADF has no squelch.
+        panel.Press(RadioPanelKey.ShowAdf);
+        Assert.False(deck.RadioSquelch);
+        panel.Press(RadioPanelKey.ShowAdf);
+
+        state.UhfFunction = UHFFunctionDial.OFF;
+        state.FmMode = VhfFmMode.OFF;
+        radio.Refresh();
+        Assert.False(deck.RadioSquelch);
+    }
 }

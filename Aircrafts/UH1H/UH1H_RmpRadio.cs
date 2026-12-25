@@ -253,7 +253,16 @@ internal sealed class UH1H_RmpRadio
         _setSignal(FlightDeckSignal.RadioSlot3, radio == UH1HRadio.VhfAm);
         _setSignal(FlightDeckSignal.RadioAdf, adf);
         _setSignal(FlightDeckSignal.RadioNav, radio == UH1HRadio.Nav);
+        _setSignal(FlightDeckSignal.RadioSquelch, SquelchOn(radio));
     }
+
+    /// <summary>DCS-BIOS has no squelch switch for the VHF AM, nor for the VHF NAV.</summary>
+    private bool SquelchOn(UH1HRadio radio) => radio switch
+    {
+        UH1HRadio.Uhf => _state.UhfFunction != UHFFunctionDial.OFF && _state.UhfSquelch,
+        UH1HRadio.Fm => _state.FmMode != VhfFmMode.OFF && _state.FmSquelch != 0,
+        _ => false,
+    };
 
     /// <summary>The radio the rings and SWAP act on: the VHF NAV in NAV mode, else the selector's.</summary>
     private UH1HRadio ShownRadio => _mode == UH1HPanelMode.Nav ? UH1HRadio.Nav : RadioForIntMode(_state.IntMode);

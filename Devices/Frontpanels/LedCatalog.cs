@@ -164,12 +164,12 @@ public static class LedCatalog
         Agp("TerrOnNdOn",      "TERR ON ND",         Agp32State.Agp32Led.TerrOnNdOn, FlightDeckSignal.TerrOnNd),
     };
 
-    // The SEL lamp, then the triangle above each key, in panel order. The three communication
-    // keys, AM, NAV, ILS and ADF are lit by an aircraft that drives its radio panel; the rest stay
-    // dark until bound.
+    // The SEL lamp, then the triangle above each key, in panel order. An aircraft that drives its radio
+    // panel lights the three communication keys, AM, NAV, ILS and ADF, and SEL for the squelch; the rest
+    // stay dark until bound.
     private static readonly IReadOnlyList<LedDescriptor> _rmp32 = new[]
     {
-        Rmp("Sel",  "SEL",  Rmp32Led.Sel),
+        Rmp("Sel",  "SEL",  Rmp32Led.Sel, FlightDeckSignal.RadioSquelch),
         Rmp("Vhf1", "VHF1", Rmp32Led.Vhf1, FlightDeckSignal.RadioSlot1),
         Rmp("Vhf2", "VHF2", Rmp32Led.Vhf2, FlightDeckSignal.RadioSlot2),
         Rmp("Vhf3", "VHF3", Rmp32Led.Vhf3, FlightDeckSignal.RadioSlot3),

@@ -9,6 +9,9 @@ internal sealed class A10C_VhfState
     /// <summary>VHFxM_FREQEMER: 0 emergency FM, 1 emergency AM, 2 MAN, 3 PRE.</summary>
     public int Dial { get; set; }
 
+    /// <summary>VHFxM_SQUELCH: 0 squelch disabled, 1 squelch, 2 tone (held).</summary>
+    public int Squelch { get; set; }
+
     /// <summary>VHFxM_PRESET: 0 to 19 for channels 1 to 20.</summary>
     public int Preset { get; set; }
 
@@ -39,6 +42,9 @@ internal sealed class A10C_RadioState
     /// <summary>ARC210_ACTIVE_CHANNEL, on the radio's preset page.</summary>
     public string ArcChannel { get; set; } = "";
 
+    /// <summary>ARC210_SQUELCH is on.</summary>
+    public bool ArcSquelch { get; set; }
+
     public A10C_VhfState VhfAm { get; } = new();
 
     public A10C_VhfState VhfFm { get; } = new();
@@ -51,6 +57,9 @@ internal sealed class A10C_RadioState
 
     /// <summary>UHF_PRESET_SEL: 0 to 19 for channels 1 to 20.</summary>
     public int UhfPreset { get; set; }
+
+    /// <summary>UHF_SQUELCH is on.</summary>
+    public bool UhfSquelch { get; set; }
 
     /// <summary>UHF_FREQUENCY: the radio's frequency window.</summary>
     public string UhfFreq { get; set; } = "";
@@ -74,6 +83,7 @@ internal sealed class A10C_RadioState
 /// channel they change the channel. While the ARC-210 is shown, the AM key is lit on AM and presses the
 /// radio's AM/FM button. The ADF key is lit while the UHF or the VHF FM shown is in its ADF position,
 /// and does nothing. The ARC-210's ADF position has no function in DCS.
+/// SEL is lit while the squelch of the radio shown is on.
 /// </summary>
 /// <remarks>
 /// DCS-BIOS has no frequency control for these radios, so SWAP turns their selectors. Those of the
@@ -255,6 +265,8 @@ internal sealed class A10C_RmpRadio
         _setSignal(
             FlightDeckSignal.RadioAm,
             shown == Radio.Arc210 && TuningOf(shown) != Tuning.Off && _state.ArcModulation.Trim() == "AM");
+
+        _setSignal(FlightDeckSignal.RadioSquelch, TuningOf(shown) != Tuning.Off && SquelchOn(shown));
 
         var active = ActiveKhz(shown);
 
@@ -445,6 +457,15 @@ internal sealed class A10C_RmpRadio
         _swapping.Remove(radio);
         return false;
     }
+
+    private bool SquelchOn(Radio radio) => radio switch
+    {
+        Radio.Arc210 => _state.ArcSquelch,
+        Radio.Uhf => _state.UhfSquelch,
+        Radio.VhfAm => _state.VhfAm.Squelch != 0,
+        Radio.VhfFm => _state.VhfFm.Squelch != 0,
+        _ => false,
+    };
 
     private Tuning TuningOf(Radio radio) => radio switch
     {

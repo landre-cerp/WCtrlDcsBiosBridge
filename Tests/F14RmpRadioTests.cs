@@ -252,4 +252,45 @@ public class F14RmpRadioTests
         rig.Radio.Refresh();
         Assert.Equal(("251.000", "251.000"), rig.Shown);
     }
+
+    [Fact]
+    public void SelFollowsTheSquelchOfTheRadioShownWhileItIsOn()
+    {
+        var rig = new Rig();
+        rig.State.UhfSquelch = true;
+        rig.Radio.Refresh();
+        Assert.True(rig.Deck.RadioSquelch);
+
+        rig.Press(RadioPanelKey.ShowComm2);
+        Assert.False(rig.Deck.RadioSquelch);
+
+        rig.State.VuhfSquelch = true;
+        rig.Radio.Refresh();
+        Assert.True(rig.Deck.RadioSquelch);
+
+        rig.State.VuhfMode = 0;
+        rig.Radio.Refresh();
+        Assert.False(rig.Deck.RadioSquelch);
+    }
+
+    [Fact]
+    public void AmIsLitWhileTheArc182ShownIsOnAm()
+    {
+        var rig = new Rig();
+        rig.State.VuhfAm = true;
+        rig.Radio.Refresh();
+        Assert.False(rig.Deck.RadioAm);
+
+        rig.Press(RadioPanelKey.ShowComm2);
+        Assert.True(rig.Deck.RadioAm);
+
+        rig.State.VuhfAm = false;
+        rig.Radio.Refresh();
+        Assert.False(rig.Deck.RadioAm);
+
+        rig.State.VuhfAm = true;
+        rig.State.VuhfMode = 0;
+        rig.Radio.Refresh();
+        Assert.False(rig.Deck.RadioAm);
+    }
 }

@@ -393,4 +393,39 @@ public class A10CRmpRadioTests
         Assert.Equal(("", ""), rig.Shown);
         Assert.Empty(rig.Sent);
     }
+
+    [Fact]
+    public void SelFollowsTheSquelchOfTheRadioShown()
+    {
+        var rig = new Rig();
+        Assert.False(rig.Deck.RadioSquelch);
+
+        rig.Radio.Update(() => rig.State.ArcSquelch = true);
+        Assert.True(rig.Deck.RadioSquelch);
+
+        rig.Press(RadioPanelKey.ShowComm2);
+        Assert.False(rig.Deck.RadioSquelch);
+        rig.Radio.Update(() => rig.State.UhfSquelch = true);
+        Assert.True(rig.Deck.RadioSquelch);
+
+        rig.Press(RadioPanelKey.ShowComm3);
+        Assert.False(rig.Deck.RadioSquelch);
+        rig.Radio.Update(() => rig.State.VhfFm.Squelch = 1);
+        Assert.True(rig.Deck.RadioSquelch);
+
+        rig.Press(RadioPanelKey.ShowIls);
+        Assert.False(rig.Deck.RadioSquelch);
+    }
+
+    [Fact]
+    public void SelIsDarkWhileTheRadioIsOff()
+    {
+        var rig = new Rig();
+        rig.Radio.Update(() => rig.State.UhfSquelch = true);
+        rig.Press(RadioPanelKey.ShowComm2);
+        Assert.True(rig.Deck.RadioSquelch);
+
+        rig.Radio.Update(() => rig.State.UhfFunction = 0);
+        Assert.False(rig.Deck.RadioSquelch);
+    }
 }

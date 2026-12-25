@@ -45,6 +45,9 @@ public enum FlightDeckSignal
 
     /// <summary>The radio a radio panel is showing is on AM rather than FM.</summary>
     RadioAm,
+
+    /// <summary>The squelch of the radio a radio panel is showing is on.</summary>
+    RadioSquelch,
 }
 
 /// <summary>
@@ -181,6 +184,7 @@ public static class LedDefaults
                 [FlightDeckSignal.RadioIls] = "RMP ILS key",
                 [FlightDeckSignal.RadioAm] = "ARC210_MODULATION",
                 [FlightDeckSignal.RadioAdf] = "UHF_FUNCTION, VHFFM_MODE",
+                [FlightDeckSignal.RadioSquelch] = "squelch of the radio shown",
             },
             McduLeds = new[]
             {
@@ -292,6 +296,7 @@ public static class LedDefaults
                 [FlightDeckSignal.RadioSlot3] = "intercom selector",
                 [FlightDeckSignal.RadioAdf] = "RMP ADF key",
                 [FlightDeckSignal.RadioNav] = "RMP NAV key",
+                [FlightDeckSignal.RadioSquelch] = "squelch of the radio shown",
             },
             McduLeds = new[]
             {
@@ -359,6 +364,8 @@ public static class LedDefaults
             {
                 [FlightDeckSignal.RadioSlot1] = "RMP VHF1 key",
                 [FlightDeckSignal.RadioSlot2] = "RMP VHF2 key",
+                [FlightDeckSignal.RadioAm] = "RIO_VUHF_FM_AM",
+                [FlightDeckSignal.RadioSquelch] = "squelch of the radio shown",
             },
         },
     };

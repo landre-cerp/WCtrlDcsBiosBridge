@@ -97,11 +97,14 @@ internal partial class F14_Listener : AircraftListener
         RegisterStr("PLT_UHF_DISP", v => Watch(() => state.UhfOwnDisplay = v));
         RegisterStr("PLT_UHF_REMOTE_DISP", v => Watch(() => state.UhfDisplay = v));
         RegisterUInt("PLT_UHF1_FUNCTION", v => Watch(() => state.UhfFunction = (int)v));
+        RegisterUInt("PLT_UHF1_SQUELCH", v => Watch(() => state.UhfSquelch = v != 0));
         RegisterUInt("PLT_UHF1_FREQ_MODE", v => Watch(() => state.UhfFreqMode = (int)v));
 
         RegisterStr("VUHF_FREQ", v => Watch(() => state.VuhfFreq = v));
         RegisterStr("RIO_VUHF_DISP", v => Watch(() => state.VuhfDisplay = v));
         RegisterUInt("RIO_VUHF_MODE", v => Watch(() => state.VuhfMode = (int)v));
+        RegisterUInt("RIO_VUHF_FM_AM", v => Watch(() => state.VuhfAm = v != 0));
+        RegisterUInt("RIO_VUHF_SQUELCH", v => Watch(() => state.VuhfSquelch = v != 0));
         RegisterUInt("RIO_VUHF_FREQ_MODE", v => Watch(() => state.VuhfFreqMode = (int)v));
 
         RegisterLight("PLT_UHF1_BRIGHTNESS", (ctrl, v) => Watch(() => state.UhfBrightness = (byte)(v * 255 / ctrl.MaxValue)));
