@@ -159,7 +159,7 @@ internal partial class A10C_Listener : AircraftListener
         void WatchAltimeter(string control, Action<double> update) => RegisterUInt(control, (ctrl, v) =>
         {
             update((double)v / ctrl.MaxValue);
-            FlightDeck.Altitude = A10C_Altimeter.ToFeet(tenThousandsDrum, thousandsDrum, altitudePointer);
+            FlightDeck.Altitude = DrumAltimeter.ToFeet(tenThousandsDrum, thousandsDrum, altitudePointer, turnover: 100);
         });
         WatchAltimeter("ALT_10000FT_CNT", v => tenThousandsDrum = v);
         WatchAltimeter("ALT_1000FT_CNT", v => thousandsDrum = v);
