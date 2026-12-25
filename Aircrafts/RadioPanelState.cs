@@ -33,6 +33,9 @@ internal enum RadioPanelKey
     /// <summary>Show the ILS receiver in place of the communication radio.</summary>
     ShowIls,
 
+    /// <summary>Switch the radio shown between AM and FM.</summary>
+    ToggleAm,
+
     /// <summary>
     /// The panel's first communication key (VHF1 on the RMP32). An aircraft with a radio selector
     /// goes back to the radio it points at, whichever of the three keys is pressed; one without

@@ -46,7 +46,16 @@ internal sealed class PacedCommandQueue : IDisposable
     /// old one rather than adding to it, and leaves other controls turning. A control that sent
     /// a command a moment ago still waits out its interval.
     /// </summary>
-    public void Replace(IEnumerable<(string Control, string Value)> commands, params string[] alsoDrop)
+    public void Replace(IEnumerable<(string Control, string Value)> commands, params string[] alsoDrop) =>
+        Add(commands, drop: true, alsoDrop);
+
+    /// <summary>
+    /// Sends <paramref name="commands"/> after whatever is left to send to the same controls. For a
+    /// button, whose every press and release counts.
+    /// </summary>
+    public void Append(IEnumerable<(string Control, string Value)> commands) => Add(commands, drop: false, []);
+
+    private void Add(IEnumerable<(string Control, string Value)> commands, bool drop, string[] alsoDrop)
     {
         var next = commands.ToList();
 
@@ -56,7 +65,7 @@ internal sealed class PacedCommandQueue : IDisposable
 
             foreach (var lane in _lanes)
             {
-                if (alsoDrop.Contains(lane.Control) || next.Any(c => c.Control == lane.Control))
+                if (alsoDrop.Contains(lane.Control) || (drop && next.Any(c => c.Control == lane.Control)))
                     Empty(lane);
             }
 
