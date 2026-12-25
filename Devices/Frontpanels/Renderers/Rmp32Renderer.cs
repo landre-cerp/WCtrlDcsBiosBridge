@@ -60,6 +60,7 @@ internal class Rmp32Renderer : FrontpanelRenderer
             Control.KnobPush => RadioPanelKey.Sync,
             Control.Adf => RadioPanelKey.ShowAdf,
             Control.Nav => RadioPanelKey.ShowNav,
+            Control.Ils => RadioPanelKey.ShowIls,
             Control.Vhf1 => RadioPanelKey.ShowComm1,
             Control.Vhf2 => RadioPanelKey.ShowComm2,
             Control.Vhf3 => RadioPanelKey.ShowComm3,

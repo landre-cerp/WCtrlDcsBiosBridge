@@ -60,7 +60,8 @@ On the **M-2000C**, VHF1 shows and tunes the V/UHF radio, and VHF2 shows the UHF
 and frequency, the rings changing the channel. On the **F/A-18C**, VHF1 is COMM 1 and VHF2 COMM 2:
 the rings change the preset channel or tune the manual frequency, and the knob push goes from one
 to the other. The **F-16C** works the same way, with COM 1 (UHF) on VHF1 and COM 2 (VHF) on VHF2;
-the channel only changes while the DED shows its main page.
+the channel only changes while the DED shows its main page. Its ILS key shows and tunes the ILS
+frequency, through the DED's T-ILS page.
 See each aircraft's page for specifics.
 
 **LEDs** are yours to assign: on the **LEDs** tab, bind any DCS-BIOS indicator of the aircraft
