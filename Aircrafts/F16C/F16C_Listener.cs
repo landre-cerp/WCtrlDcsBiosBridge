@@ -114,8 +114,10 @@ internal partial class F16C_Listener : AircraftListener
         RegisterStr("VHF_RADIO", v => Watch(() => state.VhfFreq = v));
         RegisterStr("DED_L1", v => Watch(() => state.DedLine1 = v));
         RegisterStr("DED_L3", v => Watch(() => state.DedLine3 = v));
+        RegisterStr("DED_L4", v => Watch(() => state.DedLine4 = v));
         RegisterUInt("COMM1_PWR_KNB", v => Watch(() => state.UhfOn = v > 0));
         RegisterUInt("COMM2_PWR_KNB", v => Watch(() => state.VhfOn = v > 0));
+        RegisterUInt("ILS_PWR_KNB", v => Watch(() => state.IlsOn = v > 0));
 
         RegisterLight("PRI_DATA_DISPLAY_BRT_KNB", (ctrl, v) => panel.Brightness = (byte)(v * 255 / ctrl.MaxValue));
 

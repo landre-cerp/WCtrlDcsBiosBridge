@@ -61,7 +61,8 @@ backlights over to you: your bindings and the built-in defaults keep switching L
 The RMP-32 lights nothing on most aircraft until you bind it, with a few exceptions. On the
 **F-14B** and **F-14B(U)**, the VHF1 or VHF2 triangle shows which radio the panel is on: the
 pilot's ARC-159 or the RIO's ARC-182. The **M-2000C** does the same for its V/UHF and UHF
-radios, the **F/A-18C** for COMM 1 and COMM 2, and the **F-16C** for COM 1 and COM 2. On the **UH-1H**, the VHF1, VHF2 and VHF3 triangles show
+radios, the **F/A-18C** for COMM 1 and COMM 2, and the **F-16C** for COM 1 and COM 2, plus
+the ILS triangle while the panel shows the ILS. On the **UH-1H**, the VHF1, VHF2 and VHF3 triangles show
 which radio the intercom selector points at (FM, UHF and VHF AM, in the selector's order), and
 the ADF or NAV triangle lights while the panel shows that radio.
 

@@ -39,6 +39,9 @@ public enum FlightDeckSignal
 
     /// <summary>A radio panel is showing the navigation radio.</summary>
     RadioNav,
+
+    /// <summary>A radio panel is showing the ILS receiver.</summary>
+    RadioIls,
 }
 
 /// <summary>
@@ -256,6 +259,7 @@ public static class LedDefaults
             {
                 [FlightDeckSignal.RadioSlot1] = "RMP VHF1 key",
                 [FlightDeckSignal.RadioSlot2] = "RMP VHF2 key",
+                [FlightDeckSignal.RadioIls] = "RMP ILS key",
             },
             McduLeds = new[]
             {

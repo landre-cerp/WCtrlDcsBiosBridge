@@ -1,6 +1,6 @@
 namespace WCtrlDcsBiosBridge.Aircrafts;
 
-/// <summary>What the F-16C cockpit reports of its two radios.</summary>
+/// <summary>What the F-16C cockpit reports of its two radios and its ILS receiver.</summary>
 internal sealed class F16C_RadioState
 {
     /// <summary>UHF_RADIO: the frequency of COM 1, also on a preset channel.</summary>
@@ -18,25 +18,33 @@ internal sealed class F16C_RadioState
     /// <summary>DED_L3, the same for the VHF: " VHF a 5         3:00:27 ".</summary>
     public string DedLine3 { get; set; } = "";
 
+    /// <summary>DED_L4. On the T-ILS page: "CHAN  11    FRQ  108.10 ".</summary>
+    public string DedLine4 { get; set; } = "";
+
     /// <summary>COMM1_PWR_KNB is not at zero.</summary>
     public bool UhfOn { get; set; } = true;
 
     /// <summary>COMM2_PWR_KNB is not at zero.</summary>
     public bool VhfOn { get; set; } = true;
+
+    /// <summary>ILS_PWR_KNB is not at zero.</summary>
+    public bool IlsOn { get; set; } = true;
 }
 
 /// <summary>
 /// Drives a two-display radio panel (the RMP32) on the F-16C: VHF1 shows COM 1 (UHF) and VHF2
 /// COM 2 (VHF). On a preset channel the panel shows the channel and its frequency, and the rings
 /// change the channel. On manual the rings tune a standby local to the bridge, exchanged by SWAP.
-/// The knob push goes from one to the other.
+/// The knob push goes from one to the other. The ILS key shows the ILS frequency, tuned with a
+/// local standby too.
 /// </summary>
 /// <remarks>
 /// DCS-BIOS has no control for the channel, so it is read off the DED's main page and changed as
 /// the pilot would: the DED's arrow is moved to the radio, then the increment / decrement switch
 /// is used. The arrow goes back where it was once the rings are left alone, because that switch
-/// normally changes the steerpoint. Setting a frequency takes a radio off its channel. All of
-/// this was checked in the simulator.
+/// normally changes the steerpoint. Setting a frequency takes a radio off its channel. The ILS
+/// frequency has no control either: it is read and typed on the DED's T-ILS page, kept up while
+/// the panel shows the ILS. All of this was checked in the simulator.
 /// </remarks>
 internal sealed class F16C_RmpRadio
 {
@@ -44,6 +52,11 @@ internal sealed class F16C_RmpRadio
     // offer it.
     private static readonly RadioBand UhfBand = new(25, (225_000, 399_975));
     private static readonly RadioBand VhfBand = new(25, (30_000, 87_975), (108_000, 151_975));
+
+    // The 40 ILS channels: 108.10, 108.15, 108.30, 108.35 ... 111.95. The ICP refuses the others.
+    private static readonly RadioBand IlsBand = new(
+        50,
+        Enumerable.Range(0, 20).Select(i => (108_100 + i * 200, 108_150 + i * 200)).ToArray());
 
     /// <summary>
     /// How often <see cref="Tick"/> is to be called. Each call presses or releases one key;
@@ -64,6 +77,18 @@ internal sealed class F16C_RmpRadio
     private const long ComPageAnswerMs = 500;
     private const long ManualAnswerMs = 1_000;
 
+    // How long the DED has to answer a key of the T-ILS page, and the main page to come up before.
+    private const long IlsAnswerMs = 700;
+    private const long IlsStartMs = 3_000;
+
+    // RTN was missed now and then when held for 70 ms. A second one is needed after an entry the
+    // ICP refused: the first only clears it.
+    private const long ReturnHoldMs = 140;
+    private const int ReturnTries = 3;
+
+    // The cursor of the T-ILS page goes round four fields.
+    private const int CursorTries = 3;
+
     // How long the channel turned to counts as the current one: the DED answers late.
     private const long PresetSettleMs = 1_000;
 
@@ -71,13 +96,16 @@ internal sealed class F16C_RmpRadio
     private const long TurnTimeoutMs = 3_000;
 
     private const char ArrowMark = 'a';
+    private const char CursorMark = '*';
     private const string ArrowSwitch = "ICP_DATA_UP_DN_SW";
     private const string ChannelSwitch = "ICP_DED_SW";
+    private const string IlsPageButton = "ICP_BTN_1";
+    private const string ReturnSwitch = "ICP_DATA_RTN_SEQ_SW";
     private const string SwitchUp = "2";
     private const string SwitchDown = "0";
     private const string SwitchCentre = "1";
 
-    private enum Com { Uhf, Vhf }
+    private enum Com { Uhf, Vhf, Ils }
 
     private enum Mode { Unknown, Preset, Manual }
 
@@ -107,21 +135,58 @@ internal sealed class F16C_RmpRadio
         public long? ManualUntil { get; set; }
     }
 
+    private enum IlsStep { Open, Type, Confirm, Return }
+
+    /// <summary>
+    /// What is under way on the T-ILS page: opening it, typing a frequency there, or leaving it.
+    /// </summary>
+    private sealed class IlsTask(IlsStep step, int? khz, long until)
+    {
+        /// <summary>The frequency to type, or null to only have the page up.</summary>
+        public int? Khz { get; } = khz;
+
+        public Queue<string> Buttons { get; } = new(khz is int k
+            ? $"{k / 10}".Select(digit => $"ICP_BTN_{digit}").Append("ICP_ENTR_BTN")
+            : []);
+
+        public IlsStep Step { get; set; } = step;
+
+        /// <summary>Until when to wait for the DED.</summary>
+        public long Until { get; set; } = until;
+
+        /// <summary>How often the cursor was moved, or RTN pressed.</summary>
+        public int Tries { get; set; }
+
+        /// <summary>The first digit went out: the entry on the page is the bridge's own.</summary>
+        public bool Typing { get; set; }
+    }
+
     private readonly object _gate = new();
     private readonly F16C_RadioState _state;
     private readonly RadioPanelState _panel;
     private readonly Action<string, string> _send;
     private readonly Action<FlightDeckSignal, bool> _setSignal;
     private readonly Func<long> _nowMs;
-    private readonly StandbyFrequencies<Com> _standby = new(com => com == Com.Uhf ? UhfBand : VhfBand);
+    private readonly StandbyFrequencies<Com> _standby = new(com => com switch
+    {
+        Com.Uhf => UhfBand,
+        Com.Vhf => VhfBand,
+        _ => IlsBand,
+    });
     private readonly Radio _uhf = new(Com.Uhf, "UHF", "1", Arrow.Uhf);
     private readonly Radio _vhf = new(Com.Vhf, "VHF", "2", Arrow.Vhf);
 
     private Radio _shown;
+
+    // The ILS is shown instead of the radio, its frequency when last seen, and what is under way there.
+    private bool _ilsShown;
+    private int? _ilsKhz;
+    private IlsTask? _ilsTask;
+
     private bool _stopped;
 
     // The key Tick has pressed and releases on its next turn, and the buttons waiting for theirs.
-    private (string Control, string Released)? _held;
+    private (string Control, string Released, long Until)? _held;
     private readonly Queue<string> _buttons = new();
 
     // The radio whose page the buttons are for, and until when that page may still be opening.
@@ -181,14 +246,19 @@ internal sealed class F16C_RmpRadio
         {
             if (_stopped) return;
 
-            if (_held is var (control, released))
+            if (_held is var (control, released, until))
             {
+                if (_nowMs() < until) return;
                 _held = null;
                 _send(control, released);
             }
             else if (_buttons.Count > 0)
             {
                 TypeNext();
+            }
+            else if (_ilsTask is IlsTask task && _target is null)
+            {
+                RunIlsTask(task);
             }
             else
             {
@@ -204,7 +274,8 @@ internal sealed class F16C_RmpRadio
         {
             _stopped = true;
             _buttons.Clear();
-            if (_held is var (control, released)) _send(control, released);
+            _ilsTask = null;
+            if (_held is var (control, released, _)) _send(control, released);
             _held = null;
         }
     }
@@ -213,10 +284,19 @@ internal sealed class F16C_RmpRadio
     {
         ReadDed(_uhf);
         ReadDed(_vhf);
+        ReadIls();
 
         // The key of the radio shown stays lit when that radio is off: it is the selection.
-        _setSignal(FlightDeckSignal.RadioSlot1, _shown == _uhf);
-        _setSignal(FlightDeckSignal.RadioSlot2, _shown == _vhf);
+        _setSignal(FlightDeckSignal.RadioSlot1, !_ilsShown && _shown == _uhf);
+        _setSignal(FlightDeckSignal.RadioSlot2, !_ilsShown && _shown == _vhf);
+        _setSignal(FlightDeckSignal.RadioIls, _ilsShown);
+
+        if (_ilsShown)
+        {
+            if (_state.IlsOn) _panel.Show(IlsText(_ilsKhz), IlsText(_standby.Get(Com.Ils, _ilsKhz)));
+            else _panel.Show(null, null);
+            return;
+        }
 
         var active = Active(_shown);
 
@@ -253,6 +333,23 @@ internal sealed class F16C_RmpRadio
         }
     }
 
+    /// <summary>The ILS frequency, kept while the T-ILS page is not up.</summary>
+    private void ReadIls()
+    {
+        if (!OnIlsPage) return;
+
+        // The lines come one at a time: this one may still be the previous page's.
+        var at = _state.DedLine4.IndexOf("FRQ", StringComparison.Ordinal);
+        if (at < 0) return;
+        if (RadioText.ParseMhz(_state.DedLine4[(at + 3)..].Replace(CursorMark, ' ')) is not int khz) return;
+
+        // Exchanged only now: a frequency the ICP did not take leaves both as they were.
+        if (_ilsTask is { Step: IlsStep.Confirm } task && khz == task.Khz && _ilsKhz is int previous && previous != khz)
+            _standby.Set(Com.Ils, previous);
+
+        _ilsKhz = khz;
+    }
+
     private void OnKey(RadioPanelKey key)
     {
         lock (_gate)
@@ -263,13 +360,23 @@ internal sealed class F16C_RmpRadio
             {
                 case RadioPanelKey.ShowComm1:
                     _shown = _uhf;
+                    LeaveIls();
                     break;
                 case RadioPanelKey.ShowComm2:
                     _shown = _vhf;
+                    LeaveIls();
+                    break;
+                case RadioPanelKey.ShowIls:
+                    _ilsShown = true;
+                    if (_state.IlsOn) ShowIlsPage();
+                    break;
+                case var _ when _ilsShown:
+                    if (_state.IlsOn && _ilsKhz is int ilsKhz) OnIlsKey(key, ilsKhz);
                     break;
                 default:
-                    // Not while a channel is being typed: the radio is between two modes.
-                    if (!IsOn(_shown) || _buttons.Count > 0) break;
+                    // Not while something is being typed: the radio is between two modes, or the DED
+                    // on another page.
+                    if (!IsOn(_shown) || _buttons.Count > 0 || _ilsTask is not null) break;
                     if (_shown.Mode == Mode.Preset) OnPresetKey(_shown, key);
                     else if (_shown.Mode == Mode.Manual) OnManualKey(_shown, key);
                     break;
@@ -277,6 +384,170 @@ internal sealed class F16C_RmpRadio
 
             RefreshLocked();
         }
+    }
+
+    private void OnIlsKey(RadioPanelKey key, int activeKhz)
+    {
+        // The standby being typed must not change on the way.
+        if (_ilsTask?.Khz is not null) return;
+
+        switch (key)
+        {
+            case RadioPanelKey.Swap:
+                if (_standby.Get(Com.Ils, activeKhz) is int khz && khz != activeKhz) StartIlsTask(khz);
+                break;
+            case RadioPanelKey.Sync:
+                _standby.Set(Com.Ils, activeKhz);
+                break;
+            case RadioPanelKey.CoarseUp:
+                _standby.Tune(Com.Ils, activeKhz, +CoarseKhz);
+                break;
+            case RadioPanelKey.CoarseDown:
+                _standby.Tune(Com.Ils, activeKhz, -CoarseKhz);
+                break;
+            case RadioPanelKey.FineUp:
+                _standby.Tune(Com.Ils, activeKhz, +IlsBand.StepKhz);
+                break;
+            case RadioPanelKey.FineDown:
+                _standby.Tune(Com.Ils, activeKhz, -IlsBand.StepKhz);
+                break;
+        }
+    }
+
+    private void StartIlsTask(int? khz)
+    {
+        if (_ilsTask is not null) return;
+
+        // From another page than these two nothing is opened: the pilot may be typing there. A
+        // channel being typed brings the main page back.
+        if (OnIlsPage) _ilsTask = new IlsTask(IlsStep.Type, khz, 0);
+        else if (OnMainPage || _buttons.Count > 0) _ilsTask = new IlsTask(IlsStep.Open, khz, _nowMs() + IlsStartMs);
+    }
+
+    private void ShowIlsPage()
+    {
+        if (_ilsTask is { Step: IlsStep.Return } leaving)
+        {
+            // Not left yet: it stays up. Once RTN is out, it is opened again from the main page.
+            _ilsTask = leaving.Tries == 0
+                ? new IlsTask(IlsStep.Type, null, leaving.Until)
+                : new IlsTask(IlsStep.Open, null, _nowMs() + IlsStartMs);
+        }
+        else if (!OnIlsPage)
+        {
+            StartIlsTask(null);
+        }
+    }
+
+    /// <summary>Back to the radios, and to the main page if the T-ILS page is still up.</summary>
+    private void LeaveIls()
+    {
+        if (!_ilsShown) return;
+        _ilsShown = false;
+
+        // The DED has yet to show the frequency just typed: the page is left after that.
+        if (_ilsTask is { Step: IlsStep.Confirm } && OnIlsPage) return;
+
+        // Asked for but not yet up: it is left as soon as it is.
+        var opening = _ilsTask is { Step: IlsStep.Type } && IsOnMainPage(_uhf);
+
+        _ilsTask = OnIlsPage || opening ? new IlsTask(IlsStep.Return, null, _nowMs() + IlsAnswerMs) : null;
+    }
+
+    /// <summary>
+    /// The next key of what is under way on the T-ILS page. It is dropped as soon as another page
+    /// is up: the main one, or one the pilot opened.
+    /// </summary>
+    private void RunIlsTask(IlsTask task)
+    {
+        var now = _nowMs();
+
+        if (task.Step == IlsStep.Open)
+        {
+            if (OnMainPage)
+            {
+                Press(IlsPageButton, "1", "0");
+                task.Step = IlsStep.Type;
+                task.Until = now + IlsAnswerMs;
+            }
+            else if (now >= task.Until)
+            {
+                _ilsTask = null;
+            }
+
+            return;
+        }
+
+        if (!OnIlsPage)
+        {
+            var opening = task is { Step: IlsStep.Type or IlsStep.Return, Tries: 0, Typing: false }
+                && IsOnMainPage(_uhf);
+            if (!opening || now >= task.Until) _ilsTask = null;
+            return;
+        }
+
+        switch (task.Step)
+        {
+            case IlsStep.Type when task.Khz is null:
+                _ilsTask = null;
+                break;
+            case IlsStep.Type:
+                TypeIls(task, now);
+                break;
+            case IlsStep.Confirm:
+                if (_ilsKhz != task.Khz && now < task.Until) break;
+                _ilsTask = _ilsShown ? null : new IlsTask(IlsStep.Return, null, now + IlsAnswerMs);
+                break;
+            case IlsStep.Return:
+                if (task.Tries > 0 && now < task.Until) break;
+
+                if (task.Tries++ == ReturnTries)
+                {
+                    _ilsTask = null;
+                    break;
+                }
+
+                Press(ReturnSwitch, "0", "1", ReturnHoldMs);
+                task.Until = now + IlsAnswerMs;
+                break;
+        }
+    }
+
+    private void TypeIls(IlsTask task, long now)
+    {
+        // Not yet this page's line.
+        if (IsOnMainPage(_vhf) || _state.DedLine3.Length < 15) return;
+
+        if (_state.DedLine3[7] != CursorMark)
+        {
+            // ENTR leaves the cursor on the course, where the digits would go: one down from there
+            // is the scratchpad. Once typing has begun, the pilot moved it.
+            if (task.Tries > 0 && now < task.Until) return;
+
+            if (task.Typing || task.Tries++ == CursorTries)
+            {
+                _ilsTask = null;
+                return;
+            }
+
+            Press(ArrowSwitch, SwitchDown, SwitchCentre);
+            task.Until = now + IlsAnswerMs;
+            return;
+        }
+
+        // The pilot is typing something there.
+        if (!task.Typing && !string.IsNullOrWhiteSpace(_state.DedLine3[8..14]))
+        {
+            _ilsTask = null;
+            return;
+        }
+
+        task.Typing = true;
+        Press(task.Buttons.Dequeue(), "1", "0");
+        if (task.Buttons.Count > 0) return;
+
+        task.Step = IlsStep.Confirm;
+        task.Until = now + IlsAnswerMs;
     }
 
     private void OnPresetKey(Radio radio, RadioPanelKey key)
@@ -473,10 +744,10 @@ internal sealed class F16C_RmpRadio
         _arrowLeftAt = up ? from + 1 : from - 1;
     }
 
-    private void Press(string control, string pressed, string released)
+    private void Press(string control, string pressed, string released, long holdMs = 0)
     {
         _send(control, pressed);
-        _held = (control, released);
+        _held = (control, released, _nowMs() + holdMs);
     }
 
     private Arrow? FindArrow()
@@ -507,6 +778,11 @@ internal sealed class F16C_RmpRadio
         !IsOnMainPage(_uhf)
         && _state.DedLine1.TrimStart().StartsWith($"{radio.Name} ", StringComparison.Ordinal);
 
+    /// <summary>The T-ILS page: " TCN REC     ILS  ON    ".</summary>
+    private bool OnIlsPage =>
+        _state.DedLine1.Contains("TCN ", StringComparison.Ordinal)
+        && _state.DedLine1.Contains(" ILS ", StringComparison.Ordinal);
+
     private string Line(Radio radio) => radio == _uhf ? _state.DedLine1 : _state.DedLine3;
 
     private bool IsOn(Radio radio) => radio == _uhf ? _state.UhfOn : _state.VhfOn;
@@ -515,4 +791,6 @@ internal sealed class F16C_RmpRadio
 
     // The DED cuts the last digit (125.375 reads 125.37 there): the panel shows the real frequency.
     private static string? Text(int? khz) => khz is int k ? RadioText.ThreeDecimals(k) : null;
+
+    private static string? IlsText(int? khz) => khz is int k ? RadioText.TwoDecimals(k) : null;
 }
