@@ -76,6 +76,7 @@ internal class FlightDeckState
             case FlightDeckSignal.RadioAdf: RadioAdf = on; break;
             case FlightDeckSignal.RadioNav: RadioNav = on; break;
             case FlightDeckSignal.RadioIls: RadioIls = on; break;
+            case FlightDeckSignal.RadioAm: RadioAm = on; break;
         }
     }
 
@@ -104,6 +105,7 @@ internal class FlightDeckState
         FlightDeckSignal.RadioAdf => RadioAdf,
         FlightDeckSignal.RadioNav => RadioNav,
         FlightDeckSignal.RadioIls => RadioIls,
+        FlightDeckSignal.RadioAm => RadioAm,
         _ => null,
     };
 
@@ -150,6 +152,7 @@ internal class FlightDeckState
     public bool? RadioAdf { get; set; }
     public bool? RadioNav { get; set; }
     public bool? RadioIls { get; set; }
+    public bool? RadioAm { get; set; }
 
     /// <summary>Gear handle warning light (red).</summary>
     public bool? GearWarning { get; set; }

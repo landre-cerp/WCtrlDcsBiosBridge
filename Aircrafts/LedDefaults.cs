@@ -34,7 +34,7 @@ public enum FlightDeckSignal
     RadioSlot2,
     RadioSlot3,
 
-    /// <summary>A radio panel is showing the ADF.</summary>
+    /// <summary>A radio panel is showing the ADF, or a radio that is in its ADF mode.</summary>
     RadioAdf,
 
     /// <summary>A radio panel is showing the navigation radio.</summary>
@@ -42,6 +42,9 @@ public enum FlightDeckSignal
 
     /// <summary>A radio panel is showing the ILS receiver.</summary>
     RadioIls,
+
+    /// <summary>The radio a radio panel is showing is on AM rather than FM.</summary>
+    RadioAm,
 }
 
 /// <summary>
@@ -168,6 +171,16 @@ public static class LedDefaults
                 new SignalDefault(FlightDeckSignal.GearNoseDown, "GEAR_N_SAFE"),
                 new SignalDefault(FlightDeckSignal.GearRightDown, "GEAR_R_SAFE"),
                 new SignalDefault(FlightDeckSignal.GearWarning, "HANDLE_GEAR_WARNING"),
+            },
+            // The RMP32's keys pick the radio shown: ARC-210 or VHF AM, UHF, VHF FM, ILS.
+            ComputedSignals = new Dictionary<FlightDeckSignal, string>
+            {
+                [FlightDeckSignal.RadioSlot1] = "RMP VHF1 key",
+                [FlightDeckSignal.RadioSlot2] = "RMP VHF2 key",
+                [FlightDeckSignal.RadioSlot3] = "RMP VHF3 key",
+                [FlightDeckSignal.RadioIls] = "RMP ILS key",
+                [FlightDeckSignal.RadioAm] = "ARC210_MODULATION",
+                [FlightDeckSignal.RadioAdf] = "UHF_FUNCTION, VHFFM_MODE",
             },
             McduLeds = new[]
             {

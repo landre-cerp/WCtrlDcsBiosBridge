@@ -1,4 +1,5 @@
-﻿using DCS_BIOS.Serialized;
+﻿using DCS_BIOS;
+using DCS_BIOS.Serialized;
 using WCtrlDcsBiosBridge.Services;
 using WwDevicesDotNet;
 
@@ -22,6 +23,8 @@ internal partial class A10C_Listener : AircraftListener
 
     // multi-use: registered in both RegisterCduControls and RegisterFrontpanelControls
     private DCSBIOSOutput? _CONSOLE_BRT;
+
+    private PacedCommandQueue? _radioWheelSteps;
 
     private int[] pressureDigits = new int[4];
     private int[] altitudeDigits = new int[3];
@@ -210,6 +213,63 @@ internal partial class A10C_Listener : AircraftListener
             _clockSs = NormalizeTwoDigitClockPart(s);
             UpdateClockFields();
         });
+
+        RegisterRadioPanel();
+    }
+
+    private void RegisterRadioPanel()
+    {
+        var state = new A10C_RadioState();
+        var panel = new RadioPanelState();
+        void Send(string control, string value) => DCSBIOS.Send("A10C_RMP", $"{control} {value}\n");
+        _radioWheelSteps = new PacedCommandQueue(Send, A10C_RmpRadio.WheelStepInterval);
+        var radio = new A10C_RmpRadio(
+            state,
+            panel,
+            Send,
+            steps => _radioWheelSteps.Replace(steps),
+            FlightDeck.SetSignal);
+        FlightDeck.RadioPanel = panel;
+
+        void Watch(string control, Action<int> update) =>
+            RegisterUInt(control, v => radio.Update(() => update((int)v)));
+        void WatchText(string control, Action<string> update) =>
+            RegisterStr(control, v => radio.Update(() => update(v)));
+
+        Watch("ARC210_PRESENT", v => state.ArcPresent = v != 0);
+        Watch("ARC210_MASTER", v => state.ArcMaster = v);
+        Watch("ARC210_SEC_SW", v => state.ArcSecondary = v);
+        WatchText("ARC210_FREQUENCY", v => state.ArcFreq = v);
+        WatchText("ARC210_MODULATION", v => state.ArcModulation = v);
+        WatchText("ARC210_ACTIVE_CHANNEL", v => state.ArcChannel = v);
+
+        Watch("UHF_FUNCTION", v => state.UhfFunction = v);
+        Watch("UHF_MODE", v => state.UhfMode = v);
+        Watch("UHF_PRESET_SEL", v => state.UhfPreset = v);
+        WatchText("UHF_FREQUENCY", v => state.UhfFreq = v);
+        for (int i = 0; i < A10C_RmpRadio.UhfSelectors.Length; i++)
+        {
+            int selector = i;
+            Watch(A10C_RmpRadio.UhfSelectors[i], v => state.UhfSelectors[selector] = v);
+        }
+
+        foreach (var (name, vhf) in new[] { ("VHFAM", state.VhfAm), ("VHFFM", state.VhfFm) })
+        {
+            Watch($"{name}_MODE", v => vhf.Mode = v);
+            Watch($"{name}_FREQEMER", v => vhf.Dial = v);
+            Watch($"{name}_PRESET", v => vhf.Preset = v);
+            for (int i = 0; i < vhf.Wheels.Length; i++)
+            {
+                int wheel = i;
+                Watch($"{name}_FREQ{i + 1}", v => vhf.Wheels[wheel] = v);
+            }
+        }
+
+        Watch("ILS_PWR", v => state.IlsOn = v != 0);
+        Watch("ILS_MHZ", v => state.IlsMhz = v);
+        Watch("ILS_KHZ", v => state.IlsKhz = v);
+
+        radio.Refresh();
     }
     
     private static string ReplaceSpecialChars(string data) =>
@@ -360,6 +420,7 @@ internal partial class A10C_Listener : AircraftListener
         {
             if (CduDevice != null)
                 CduDevice.KeyDown -= HandleKeyDown;
+            _radioWheelSteps?.Dispose();
 
             // The receiver is shared across every listener that wants the feed (other CDUs
             // on the same or a different aircraft may still be reading it), so unsubscribe

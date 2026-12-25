@@ -1,0 +1,336 @@
+using WCtrlDcsBiosBridge.Aircrafts;
+using Xunit;
+
+namespace WCtrlDcsBiosBridge.Tests;
+
+public class A10CRmpRadioTests
+{
+    /// <summary>
+    /// The panel wired to a small model of the cockpit: selectors take a position, wheels a step
+    /// and stop at their ends.
+    /// </summary>
+    private sealed class Rig
+    {
+        public readonly A10C_RadioState State = new()
+        {
+            ArcPresent = true, ArcMaster = 2, ArcSecondary = 3, ArcFreq = "124.000",
+            UhfFunction = 1, UhfFreq = "251.000",
+            IlsOn = true,
+        };
+        public readonly RadioPanelState Panel = new();
+        public readonly FlightDeckState Deck = new();
+        public readonly List<(string Control, string Value)> Sent = new();
+        public readonly A10C_RmpRadio Radio;
+        public long Now = 10_000;
+
+        private readonly int[] _arc = [1, 2, 4, 0, 0];
+
+        public Rig()
+        {
+            int[] uhf = [0, 5, 1, 0, 0];
+            uhf.CopyTo(State.UhfSelectors, 0);
+            SetVhf(State.VhfAm, 9, 4, 0, 0);     // 124.000
+            SetVhf(State.VhfFm, 0, 4, 0, 0);     // 34.000
+            Radio = new A10C_RmpRadio(State, Panel, (c, v) => Sent.Add((c, v)), Sent.AddRange, Deck.SetSignal, () => Now);
+            Radio.Refresh();
+        }
+
+        public (string, string) Shown => (Panel.Active, Panel.Standby);
+
+        public void Press(params RadioPanelKey[] keys)
+        {
+            foreach (var key in keys) Panel.Press(key);
+        }
+
+        /// <summary>The cockpit takes the commands sent so far, and reports back.</summary>
+        public void Answer()
+        {
+            foreach (var (control, value) in Sent) Apply(control, value);
+            Sent.Clear();
+            Radio.Refresh();
+        }
+
+        private static void SetVhf(A10C_VhfState vhf, params int[] wheels)
+        {
+            (vhf.Mode, vhf.Dial) = (1, 2);
+            wheels.CopyTo(vhf.Wheels, 0);
+        }
+
+        private void Apply(string control, string value)
+        {
+            string[] arc = ["ARC210_100MHZ_SEL", "ARC210_10MHZ_SEL", "ARC210_1MHZ_SEL", "ARC210_100KHZ_SEL", "ARC210_25KHZ_SEL"];
+
+            if (Array.IndexOf(arc, control) is >= 0 and var a)
+            {
+                _arc[a] = int.Parse(value);
+                State.ArcFreq = $"{_arc[0]}{_arc[1]}{_arc[2]}.{_arc[3]}{_arc[4] * 25:00}";
+            }
+            else if (Array.IndexOf(A10C_RmpRadio.UhfSelectors, control) is >= 0 and var u) State.UhfSelectors[u] = int.Parse(value);
+            else if (control == "ILS_MHZ") State.IlsMhz = int.Parse(value);
+            else if (control == "ILS_KHZ") State.IlsKhz = int.Parse(value);
+            else if (control.StartsWith("VHF") && control.Contains("_FREQ"))
+            {
+                var vhf = control.StartsWith("VHFAM") ? State.VhfAm : State.VhfFm;
+                var wheel = control[^1] - '1';
+                int[] last = [12, 9, 9, 3];
+                vhf.Wheels[wheel] = Math.Clamp(vhf.Wheels[wheel] + (value == "INC" ? 1 : -1), 0, last[wheel]);
+            }
+        }
+    }
+
+    [Fact]
+    public void TheKeysPickTheRadioAndLight()
+    {
+        var rig = new Rig();
+        Assert.Equal(("124.000", "124.000"), rig.Shown);
+        Assert.True(rig.Deck.RadioSlot1);
+
+        rig.Press(RadioPanelKey.ShowComm2);
+        Assert.Equal(("251.000", "251.000"), rig.Shown);
+        Assert.True(rig.Deck.RadioSlot2);
+
+        rig.Press(RadioPanelKey.ShowComm3);
+        Assert.Equal(("34.000", "34.000"), rig.Shown);
+        Assert.True(rig.Deck.RadioSlot3);
+
+        rig.Press(RadioPanelKey.ShowIls);
+        Assert.Equal(("108.10", "108.10"), rig.Shown);
+        Assert.True(rig.Deck.RadioIls);
+        Assert.False(rig.Deck.RadioSlot3);
+        Assert.Empty(rig.Sent);
+    }
+
+    [Fact]
+    public void WithoutTheArc210Vhf1IsTheVhfAm()
+    {
+        var rig = new Rig();
+        rig.Radio.Update(() => (rig.State.ArcPresent, rig.State.ArcFreq) = (false, ""));
+
+        Assert.Equal(("124.000", "124.000"), rig.Shown);
+    }
+
+    [Theory]
+    [InlineData((int)RadioPanelKey.ShowComm1, true, "125.025", "124.000")]
+    [InlineData((int)RadioPanelKey.ShowComm1, false, "125.025", "124.000")]
+    [InlineData((int)RadioPanelKey.ShowComm2, true, "252.025", "251.000")]
+    [InlineData((int)RadioPanelKey.ShowComm3, true, "35.025", "34.000")]
+    [InlineData((int)RadioPanelKey.ShowIls, true, "109.15", "108.10")]
+    public void SwapExchangesTheFrequencies(int radio, bool arc, string active, string standby)
+    {
+        var rig = new Rig();
+        rig.State.ArcPresent = arc;
+        rig.Press((RadioPanelKey)radio, RadioPanelKey.CoarseUp, RadioPanelKey.FineUp);
+        Assert.Empty(rig.Sent);
+
+        rig.Press(RadioPanelKey.Swap);
+        rig.Answer();
+        Assert.Equal((active, standby), rig.Shown);
+
+        rig.Press(RadioPanelKey.Swap);
+        rig.Answer();
+        Assert.Equal((standby, active), rig.Shown);
+    }
+
+    [Fact]
+    public void EveryIlsChannelCanBeSet()
+    {
+        var rig = new Rig();
+        rig.Press(RadioPanelKey.ShowIls);
+
+        for (var i = 1; i < 40; i++)
+        {
+            rig.Press(RadioPanelKey.Sync, RadioPanelKey.FineUp);
+            var wanted = rig.Panel.Standby;
+            rig.Press(RadioPanelKey.Swap);
+            rig.Answer();
+            Assert.Equal(wanted, rig.Panel.Active);
+        }
+
+        Assert.Equal("111.95", rig.Panel.Active);
+    }
+
+    [Fact]
+    public void WheelsTakeOneStepPerPosition()
+    {
+        var rig = new Rig();
+        rig.Press(RadioPanelKey.ShowComm3, RadioPanelKey.CoarseDown, RadioPanelKey.FineDown, RadioPanelKey.Swap);  // 32.975
+
+        Assert.Equal(2, rig.Sent.Count(s => s == ("VHFFM_FREQ2", "DEC")));
+        Assert.Equal(9, rig.Sent.Count(s => s == ("VHFFM_FREQ3", "INC")));
+        Assert.Equal(3, rig.Sent.Count(s => s == ("VHFFM_FREQ4", "INC")));
+        Assert.Equal(14, rig.Sent.Count);
+    }
+
+    [Fact]
+    public void SwapWaitsForTheLastOneToShowOrToTimeOut()
+    {
+        var rig = new Rig();
+        rig.Press(RadioPanelKey.ShowComm3, RadioPanelKey.CoarseUp, RadioPanelKey.Swap);
+        rig.Sent.Clear();
+
+        rig.Press(RadioPanelKey.Swap);
+        Assert.Empty(rig.Sent);
+
+        rig.Now += 5_000;
+        rig.Press(RadioPanelKey.CoarseUp, RadioPanelKey.Swap);
+        Assert.NotEmpty(rig.Sent);
+    }
+
+    [Fact]
+    public void OnPresetTheUhfRingsStopAtTheFirstAndLastChannel()
+    {
+        var rig = new Rig();
+        rig.Radio.Update(() => rig.State.UhfMode = 1);
+        rig.Press(RadioPanelKey.ShowComm2);
+        Assert.Equal(("CH   1", "251.000"), rig.Shown);
+
+        rig.Press(RadioPanelKey.FineDown);
+        Assert.Empty(rig.Sent);
+
+        rig.Press(RadioPanelKey.FineUp, RadioPanelKey.CoarseUp, RadioPanelKey.FineDown, RadioPanelKey.CoarseDown, RadioPanelKey.FineDown);
+        Assert.Equal(new[] { "1", "2", "1", "0" }, rig.Sent.Select(s => s.Value));
+
+        rig.Now += 5_000;
+        rig.Sent.Clear();
+        rig.Radio.Update(() => rig.State.UhfPreset = 18);
+        rig.Press(RadioPanelKey.FineUp, RadioPanelKey.FineUp);
+        Assert.Equal(("UHF_PRESET_SEL", "19"), Assert.Single(rig.Sent));
+        Assert.All(rig.Sent, s => Assert.Equal("UHF_PRESET_SEL", s.Control));
+    }
+
+    [Fact]
+    public void OnPresetTheOtherRadiosStepTheirChannelKnob()
+    {
+        var rig = new Rig();
+        rig.Radio.Update(() =>
+        {
+            (rig.State.ArcSecondary, rig.State.ArcChannel) = (2, "7");
+            (rig.State.VhfFm.Dial, rig.State.VhfFm.Preset) = (3, 4);
+        });
+        Assert.Equal(("CH   7", "124.000"), rig.Shown);
+        rig.Press(RadioPanelKey.FineUp, RadioPanelKey.Swap);
+
+        rig.Press(RadioPanelKey.ShowComm3);
+        Assert.Equal(("CH   5", ""), rig.Shown);
+        rig.Press(RadioPanelKey.FineDown);
+
+        Assert.Equal([("ARC210_CHN_KNB", "+6554"), ("VHFFM_PRESET", "DEC")], rig.Sent);
+    }
+
+    [Fact]
+    public void OnGuardTheFrequencyIsShownAndNothingIsSent()
+    {
+        var rig = new Rig();
+        rig.Radio.Update(() =>
+        {
+            rig.State.UhfMode = 2;
+            rig.State.VhfFm.Dial = 0;
+        });
+
+        rig.Press(RadioPanelKey.ShowComm2, RadioPanelKey.CoarseUp, RadioPanelKey.Swap);
+        Assert.Equal(("243.000", ""), rig.Shown);
+
+        rig.Press(RadioPanelKey.ShowComm3, RadioPanelKey.CoarseUp, RadioPanelKey.Swap);
+        Assert.Equal(("40.500", ""), rig.Shown);
+        Assert.Empty(rig.Sent);
+    }
+
+    [Fact]
+    public void ARadioThatIsOffBlanksThePanelAndTakesNoKey()
+    {
+        var rig = new Rig();
+        rig.Radio.Update(() =>
+        {
+            rig.State.ArcMaster = 0;
+            rig.State.UhfFunction = 0;
+            rig.State.VhfFm.Mode = 0;
+            rig.State.IlsOn = false;
+        });
+
+        RadioPanelKey[] radios = [RadioPanelKey.ShowComm1, RadioPanelKey.ShowComm2, RadioPanelKey.ShowComm3, RadioPanelKey.ShowIls];
+        foreach (var radio in radios)
+        {
+            rig.Press(radio, RadioPanelKey.CoarseUp, RadioPanelKey.Swap);
+            Assert.Equal(("", ""), rig.Shown);
+        }
+        Assert.Empty(rig.Sent);
+    }
+
+    [Fact]
+    public void TheAmKeyFollowsAndPressesTheArc210Button()
+    {
+        var rig = new Rig();
+        rig.Radio.Update(() => rig.State.ArcModulation = "AM");
+        Assert.True(rig.Deck.RadioAm);
+
+        rig.Press(RadioPanelKey.ToggleAm);
+        Assert.Equal(new[] { ("ARC210_AMP_FREQ_MODUL", "1"), ("ARC210_AMP_FREQ_MODUL", "0") }, rig.Sent);
+
+        rig.Radio.Update(() => rig.State.ArcModulation = "FM");
+        Assert.False(rig.Deck.RadioAm);
+    }
+
+    [Fact]
+    public void TheAmKeyDoesNothingOnTheOtherRadiosOrWhenTheArc210IsOff()
+    {
+        var rig = new Rig();
+        rig.Radio.Update(() => rig.State.ArcModulation = "AM");
+
+        foreach (var radio in new[] { RadioPanelKey.ShowComm2, RadioPanelKey.ShowComm3, RadioPanelKey.ShowIls })
+        {
+            rig.Press(radio, RadioPanelKey.ToggleAm);
+            Assert.False(rig.Deck.RadioAm);
+        }
+
+        rig.Press(RadioPanelKey.ShowComm1);
+        rig.Radio.Update(() => rig.State.ArcMaster = 0);
+        rig.Press(RadioPanelKey.ToggleAm);
+
+        Assert.False(rig.Deck.RadioAm);
+        Assert.Empty(rig.Sent);
+    }
+
+    [Fact]
+    public void TheAdfLedFollowsTheRadioShown()
+    {
+        var rig = new Rig();
+        rig.Press(RadioPanelKey.ShowComm2);
+        Assert.False(rig.Deck.RadioAdf);
+
+        rig.Radio.Update(() => rig.State.UhfFunction = 3);
+        Assert.True(rig.Deck.RadioAdf);
+        Assert.Equal(("251.000", "251.000"), rig.Shown);
+
+        rig.Press(RadioPanelKey.ShowComm3);
+        Assert.False(rig.Deck.RadioAdf);
+
+        rig.Radio.Update(() => rig.State.VhfFm.Mode = 2);
+        Assert.True(rig.Deck.RadioAdf);
+
+        rig.Radio.Update(() => rig.State.ArcMaster = 3);
+        rig.Press(RadioPanelKey.ShowComm1);
+        Assert.False(rig.Deck.RadioAdf);
+    }
+
+    [Fact]
+    public void TheAdfKeyDoesNothing()
+    {
+        var rig = new Rig();
+        foreach (var radio in new[] { RadioPanelKey.ShowComm1, RadioPanelKey.ShowComm2, RadioPanelKey.ShowComm3, RadioPanelKey.ShowIls })
+            rig.Press(radio, RadioPanelKey.ShowAdf);
+
+        Assert.Empty(rig.Sent);
+        Assert.Equal(("108.10", "108.10"), rig.Shown);
+    }
+
+    [Fact]
+    public void TheUhfAPositionIsNotAFrequency()
+    {
+        var rig = new Rig();
+        rig.Radio.Update(() => rig.State.UhfSelectors[0] = 2);
+        rig.Press(RadioPanelKey.ShowComm2, RadioPanelKey.CoarseUp, RadioPanelKey.Swap);
+
+        Assert.Equal(("", ""), rig.Shown);
+        Assert.Empty(rig.Sent);
+    }
+}
