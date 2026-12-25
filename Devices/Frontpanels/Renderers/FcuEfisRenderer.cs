@@ -29,6 +29,8 @@ internal class FcuEfisRenderer : FrontpanelRenderer
         _state.Heading = model.Heading;
         _state.Altitude = model.Altitude;
         _state.VerticalSpeed = model.VerticalSpeed;
+        _state.HeadingManaged = model.HeadingHold;
+        _state.AltitudeManaged = model.AltitudeHold;
         _state.LeftBaroPressure = model.BaroPressure;
         _state.RightBaroPressure = model.BaroPressure;
 
@@ -37,8 +39,8 @@ internal class FcuEfisRenderer : FrontpanelRenderer
 
     public override void RenderLeds(FlightDeckState model)
     {
-        // As on the PAP3, the Airbus legends have no semantic equivalent: nothing in an A-10C
-        // means "AP1", so this panel lights only what the user bound.
+        // As on the PAP3, the Airbus legends have no semantic equivalent, so every lit LED here
+        // comes from the aircraft's own panel defaults or from a user binding.
         var mask = BuildLeds(model, _leds, LedDeviceFamily.FcuEfis);
         if (LedsChanged(mask)) SendLeds(_leds);
     }

@@ -45,10 +45,8 @@ public class FrontpanelHub : IDisposable
     public int Count => _adapters.Count;
 
     public FrontpanelHub(IEnumerable<IFrontpanelAdapter> adapters, bool manageLighting)
+        : this(adapters, Array.Empty<FrontpanelRenderer>(), manageLighting)
     {
-        _adapters = new List<IFrontpanelAdapter>(adapters ?? throw new ArgumentNullException(nameof(adapters)));
-        _manageLighting = manageLighting;
-
         CreateRenderer<FcuEfisAdapter>(a => new FcuEfisRenderer(a, manageLighting));
         CreateRenderer<Pap3Adapter>(a => new Pap3Renderer(a, manageLighting));
         CreateRenderer<Agp32Adapter>(a => new Agp32Renderer(a, manageLighting));
@@ -60,6 +58,14 @@ public class FrontpanelHub : IDisposable
         {
             App.Logger.Warn($"No renderer for frontpanel adapter type: {adapter.GetType().Name} ({adapter.DisplayName})");
         }
+    }
+
+    /// <summary>Hosts the given renderers rather than one per family, for tests.</summary>
+    internal FrontpanelHub(IEnumerable<IFrontpanelAdapter> adapters, IEnumerable<FrontpanelRenderer> renderers, bool manageLighting)
+    {
+        _adapters = new List<IFrontpanelAdapter>(adapters ?? throw new ArgumentNullException(nameof(adapters)));
+        _renderers.AddRange(renderers);
+        _manageLighting = manageLighting;
 
         _renderTimer = new Timer(LedIntervalMs);
         _renderTimer.Elapsed += (_, _) => RenderTick();
@@ -115,20 +121,26 @@ public class FrontpanelHub : IDisposable
     /// </summary>
     internal void Attach(FlightDeckState model)
     {
-        _model = model ?? throw new ArgumentNullException(nameof(model));
-        foreach (var renderer in _renderers)
+        ArgumentNullException.ThrowIfNull(model);
+
+        // The render loop is already running when a CDU plugged in or out changes the source. A
+        // tick between the invalidation and the reset would cache a frame the reset then blanks.
+        lock (_renderLock)
         {
-            renderer.OnDetach();
-            renderer.OnAttach(model);
+            _model = model;
+            foreach (var renderer in _renderers)
+            {
+                renderer.OnDetach();
+                renderer.OnAttach(model);
+            }
+
+            if (_renderers.Count > 0) InitializeDevices();
         }
 
-        if (_renderers.Count > 0)
-        {
-            InitializeDevices();
-            _renderTimer.Start();
-        }
+        if (_renderers.Count > 0) _renderTimer.Start();
     }
 
+    // Runs under the render lock.
     private void InitializeDevices()
     {
         // The renderers only send what changed, so anything that blanks the devices behind
@@ -136,24 +148,21 @@ public class FrontpanelHub : IDisposable
         foreach (var renderer in _renderers) renderer.Invalidate();
 
         if (!_manageLighting) return;
-        lock (_renderLock)
+        foreach (var adapter in _adapters)
         {
-            foreach (var adapter in _adapters)
+            try
             {
-                try
-                {
-                    adapter.Reset();
-                    adapter.SetBrightness(127, 255, 255); // panel 50%, LCD 100%, LEDs 100%
-                }
-                catch (Exception ex)
-                {
-                    App.Logger.Warn(ex, $"Failed to initialize frontpanel {adapter.DisplayName}");
-                }
+                adapter.Reset();
+                adapter.SetBrightness(127, 255, 255); // panel 50%, LCD 100%, LEDs 100%
+            }
+            catch (Exception ex)
+            {
+                App.Logger.Warn(ex, $"Failed to initialize frontpanel {adapter.DisplayName}");
             }
         }
     }
 
-    private void RenderTick()
+    internal void RenderTick()
     {
         // Skip the tick instead of queueing behind a stalled USB write.
         if (!Monitor.TryEnter(_renderLock)) return;

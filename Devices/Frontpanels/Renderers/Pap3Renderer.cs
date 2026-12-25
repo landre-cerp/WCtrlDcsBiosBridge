@@ -18,24 +18,37 @@ internal class Pap3Renderer : FrontpanelRenderer
     {
     }
 
+    private (int? Speed, int? Heading, int? Altitude, int? VerticalSpeed, int? PltCourse, int? CplCourse)? _lastSent;
+
+    public override void Invalidate()
+    {
+        base.Invalidate();
+        _lastSent = null;
+    }
+
     public override void RenderDisplay(FlightDeckState model)
     {
         ApplyBrightness(model);
 
-        _state.Speed = model.Speed;
-        _state.Heading = model.Heading;
-        _state.Altitude = model.Altitude;
-        _state.VerticalSpeed = model.VerticalSpeed;
-        _state.PltCourseValue = model.PltCourse;
-        _state.CplCourseValue = model.CplCourse;
+        // A frame is four HID writes, so only one that differs from the last is sent.
+        var frame = (model.Speed, model.Heading, model.Altitude, model.VerticalSpeed, model.PltCourse, model.CplCourse);
+        if (_lastSent == frame) return;
+
+        _state.Speed = frame.Speed;
+        _state.Heading = frame.Heading;
+        _state.Altitude = frame.Altitude;
+        _state.VerticalSpeed = frame.VerticalSpeed;
+        _state.PltCourseValue = frame.PltCourse;
+        _state.CplCourseValue = frame.CplCourse;
 
         SendDisplay(_state);
+        _lastSent = frame;
     }
 
     public override void RenderLeds(FlightDeckState model)
     {
-        // The Boeing autopilot legends have no semantic equivalent — nothing in a DCS module
-        // means "CMD A" — so every lit LED here comes from a user binding.
+        // The Boeing autopilot legends have no semantic equivalent, so every lit LED here comes
+        // from the aircraft's own panel defaults or from a user binding.
         var mask = BuildLeds(model, _leds, LedDeviceFamily.Pap3);
         if (LedsChanged(mask)) SendLeds(_leds);
     }

@@ -537,7 +537,7 @@ internal abstract class AircraftListener : IDcsBiosListener, IDisposable
             TryRegisterDefault(led.Control, v => SetDefaultCduLed(led.Led, v != 0));
 
         foreach (var led in defaults.PanelLeds)
-            TryRegisterDefault(led.Control, v => FlightDeck.SetDefaultLed(led.Device, led.Led, v != 0));
+            TryRegisterDefault(led.Control, v => FlightDeck.SetDefaultLed(led.Device, led.Led, led.IsLit(v)));
     }
 
     /// <summary>
@@ -621,6 +621,17 @@ internal abstract class AircraftListener : IDcsBiosListener, IDisposable
     /// renderers' concern, not the aircraft's.
     /// </summary>
     protected abstract void RegisterFrontpanelControls();
+
+    /// <summary>
+    /// Shows the actual airspeed, magnetic heading and MSL altitude, which DCS-BIOS exports for
+    /// every aircraft. Turn one off when the aircraft exports its selected value instead.
+    /// </summary>
+    protected void RegisterActualValues(bool speed = true, bool heading = true, bool altitude = true)
+    {
+        if (speed) RegisterUInt("IAS_US_INT", v => FlightDeck.Speed = (int)v);
+        if (heading) RegisterUInt("HDG_DEG_MAG", v => FlightDeck.Heading = (int)v);
+        if (altitude) RegisterUInt("ALT_MSL_FT", v => FlightDeck.Altitude = (int)v);
+    }
 
     public void DcsBiosConnectionActive(object sender, DCSBIOSConnectionEventArgs e)
     {

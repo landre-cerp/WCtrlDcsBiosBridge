@@ -69,10 +69,18 @@ public sealed record McduLedDefault(McduLed Led, string Control);
 /// <summary>
 /// A frontpanel LED this aircraft drives straight from one DCS-BIOS control, for the legends
 /// that have no <see cref="FlightDeckSignal"/> — a PAP3's autopilot modes mean nothing to an
-/// A-10C, but a C-130J has a lamp for most of them. Lit when the control is non-zero.
+/// A-10C, but a C-130J has a lamp for most of them. Lit when the control is non-zero, or at
+/// one position of a selector.
 /// </summary>
 /// <param name="Led">The LED id, as listed by <see cref="LedCatalog.For"/>.</param>
-public sealed record PanelLedDefault(LedDeviceFamily Device, string Led, string Control);
+/// <param name="Position">The one value that lights it; null for any but zero.</param>
+public sealed record PanelLedDefault(LedDeviceFamily Device, string Led, string Control, uint? Position = null)
+{
+    public bool IsLit(uint value) => Position is uint position ? value == position : value != 0;
+
+    /// <summary>The control, and the position when only one lights the LED.</summary>
+    public string Describe() => Position is uint position ? $"{Control} = {position}" : Control;
+}
 
 /// <summary>
 /// What the editor shows for a LED nobody has bound: the control it already follows, or a note
@@ -154,7 +162,7 @@ public sealed class AircraftLedDefaults
         var direct = PanelLeds.FirstOrDefault(l =>
             l.Device == family && string.Equals(l.Led, ledId, StringComparison.OrdinalIgnoreCase));
 
-        return direct != null ? LedDefaultInfo.From(direct.Control) : LedDefaultInfo.None;
+        return direct != null ? LedDefaultInfo.From(direct.Describe()) : LedDefaultInfo.None;
     }
 }
 
@@ -194,6 +202,15 @@ public static class LedDefaults
                 new McduLedDefault(McduLed.Fm1, "GUN_READY"),
                 new McduLedDefault(McduLed.Fm2, "CANOPY_UNLOCKED"),
                 new McduLedDefault(McduLed.Ind, "NOSEWHEEL_STEERING"),
+            },
+            // The LASTE panel. CMD A stays dark: DCS-BIOS does not say whether the autopilot is engaged.
+            PanelLeds = new[]
+            {
+                new PanelLedDefault(LedDeviceFamily.Pap3, "Vs",      "LASTE_AP_MODE", 2), // PATH
+                new PanelLedDefault(LedDeviceFamily.Pap3, "HdgSel",  "LASTE_AP_MODE", 1), // ALT/HDG
+                new PanelLedDefault(LedDeviceFamily.Pap3, "AltHold", "LASTE_AP_MODE", 0), // ALT
+                new PanelLedDefault(LedDeviceFamily.Pap3, "AtArm",   "LASTE_EAC"),
+                new PanelLedDefault(LedDeviceFamily.FcuEfis, "AThr", "LASTE_EAC"),
             },
         },
 
