@@ -239,6 +239,26 @@ public class A10CRmpRadioTests
     }
 
     [Fact]
+    public void OnceTheUhfChannelArrivesTheRingsFollowTheCockpitAgain()
+    {
+        var rig = new Rig();
+        rig.Radio.Update(() => rig.State.UhfMode = 1);
+        rig.Press(RadioPanelKey.ShowComm2, RadioPanelKey.FineUp, RadioPanelKey.FineUp);
+
+        // The first channel asked for passes by: the rings still count from the last one.
+        rig.Radio.Update(() => rig.State.UhfPreset = 1);
+        rig.Press(RadioPanelKey.FineUp);
+        rig.Radio.Update(() => rig.State.UhfPreset = 2);
+        rig.Radio.Update(() => rig.State.UhfPreset = 3);
+
+        // The pilot turns the selector.
+        rig.Radio.Update(() => rig.State.UhfPreset = 9);
+        rig.Press(RadioPanelKey.FineUp);
+
+        Assert.Equal(new[] { "1", "2", "3", "10" }, rig.Sent.Select(s => s.Value));
+    }
+
+    [Fact]
     public void OnPresetTheOtherRadiosStepTheirChannelKnob()
     {
         var rig = new Rig();

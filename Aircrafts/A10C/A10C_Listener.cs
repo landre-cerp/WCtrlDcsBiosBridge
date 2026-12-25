@@ -229,7 +229,7 @@ internal partial class A10C_Listener : AircraftListener
             state,
             panel,
             Send,
-            commands => _rmpButtons.Replace(commands),
+            commands => _rmpButtons.Append(commands),
             FlightDeck.SetSignal);
         _rmpRadio = radio;
         FlightDeck.RadioPanel = panel;

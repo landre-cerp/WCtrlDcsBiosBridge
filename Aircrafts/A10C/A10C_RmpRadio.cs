@@ -161,6 +161,7 @@ internal sealed class A10C_RmpRadio
     private bool _stopped;
     private Key _key = Key.Comm1;
     private (int Preset, long Until)? _pendingPreset;
+    private int _reportedPreset;
 
     /// <param name="send">Sends a DCS-BIOS command: the control id and its argument.</param>
     /// <param name="sendPaced">
@@ -233,6 +234,13 @@ internal sealed class A10C_RmpRadio
     {
         // Seen as they arrive: a selector the pilot turns later must not make them look unfinished.
         foreach (var radio in _swapping.Keys.ToList()) StillSwapping(radio);
+
+        // Likewise for the UHF channel asked for: once it arrives, the cockpit's selector counts again.
+        if (_state.UhfPreset != _reportedPreset)
+        {
+            _reportedPreset = _state.UhfPreset;
+            if (_pendingPreset?.Preset == _reportedPreset) _pendingPreset = null;
+        }
 
         // The key of the radio shown stays lit when that radio is off: it is the selection.
         _setSignal(FlightDeckSignal.RadioSlot1, _key == Key.Comm1);

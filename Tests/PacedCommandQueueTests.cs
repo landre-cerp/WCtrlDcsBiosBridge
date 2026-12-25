@@ -65,6 +65,30 @@ public class PacedCommandQueueTests
     }
 
     [Fact]
+    public async Task AppendedCommandsWaitForThoseNotSentYet()
+    {
+        var sent = new ConcurrentQueue<string>();
+        PacedCommandQueue? queue = null;
+        var second = false;
+        queue = new PacedCommandQueue((_, v) =>
+        {
+            sent.Enqueue(v);
+            if (second) return;
+
+            // A second press arrives before the first is released.
+            second = true;
+            queue!.Append([("B", "1"), ("B", "0")]);
+        }, TimeSpan.FromMilliseconds(50));
+        using var owned = queue;
+
+        queue.Append([("B", "1"), ("B", "0")]);
+        await WaitUntil(() => sent.Count >= 3);
+        await Task.Delay(200);
+
+        Assert.Equal(["1", "0", "1", "0"], sent);
+    }
+
+    [Fact]
     public async Task ACommandAlreadyPickedUpIsDroppedByDispose()
     {
         var sent = new ConcurrentQueue<string>();
