@@ -50,10 +50,12 @@ Do this for every new panel with a display, before choosing the renderer's inter
 
 Write a throwaway console program outside both repositories that references the library. Runs of 5 to 10 s are enough, except the counter test. Every frame shows a visible, increasing number.
 
+Steps 1 and 2 go through the library. Steps 3 and 4 must bypass it, because its own pauses would cap the rate: let the library connect and initialise the panel, stop calling it, then open a second `HidStream` on the same device with HidSharp and write the display reports yourself, built as the driver builds them. Do not remove the pauses from the library for the test. If you cannot bypass them, report the panel's own limit as not tested.
+
 1. **Counter.** At a slow, safe rate, send more than 600 updates. Report numbers have wrapped badly before: on the RMP32 and AGP32, report 512 began with `F0 02`, like the stream reset, and the display froze after 256 updates.
 2. **Library rate.** Call the library as fast as it allows, with the default system timer, then with `timeBeginPeriod(1)`, which shortens its pauses.
-3. **Rate ramp.** Raise the rate in small steps, pacing with a `Stopwatch` and not `Thread.Sleep`. Repeat with LED and brightness changes mixed in.
-4. **Full speed.** Last, because it can freeze the panel: no pause at all.
+3. **Rate ramp, direct writes.** Raise the rate in small steps, pacing with a `Stopwatch` and not `Thread.Sleep`. Repeat with LED and brightness changes mixed in.
+4. **Full speed, direct writes.** Last, because it can freeze the panel: no pause at all.
 
 After each run, check that the display still draws before starting the next one. Results obtained after a freeze are worthless.
 
