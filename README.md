@@ -57,7 +57,9 @@ its active and standby frequencies, the ADF and the VHF NAV. The **F-14B** and *
 it too: VHF1 shows the pilot's ARC-159 and VHF2 the RIO's ARC-182. The rings tune the standby
 frequency, or change the channel on PRESET, and the displays follow the radio's brightness knob.
 On the **M-2000C**, VHF1 shows and tunes the V/UHF radio, and VHF2 shows the UHF radio's channel
-and frequency, the rings changing the channel.
+and frequency, the rings changing the channel. On the **F/A-18C**, VHF1 is COMM 1 and VHF2 COMM 2:
+the rings change the preset channel or tune the manual frequency, and the knob push goes from one
+to the other.
 See each aircraft's page for specifics.
 
 **LEDs** are yours to assign: on the **LEDs** tab, bind any DCS-BIOS indicator of the aircraft
