@@ -24,7 +24,7 @@ public class F16CRmpRadioTests
         public int Arrow;
         public string? OtherPage;
         public string Ils = "108.10";
-        public bool IcpRefuses;
+        public bool IcpRefuses, DedLate;
         public int ReturnsMissed;
         public string Course = "";
         public string Scratchpad => _typed;
@@ -69,7 +69,7 @@ public class F16CRmpRadioTests
 
             State.UhfFreq = UhfFreq;
             State.VhfFreq = VhfFreq;
-            State.DedLine4 = _ilsPage && OtherPage is null ? $"CHAN  11    FRQ  {Ils} " : "                        ";
+            if (!DedLate) State.DedLine4 = _ilsPage && OtherPage is null ? $"CHAN  11    FRQ  {Ils} " : "                        ";
             State.DedLine1 = OtherPage ?? (_ilsPage ? " TCN REC     ILS  ON    " : _com == "ICP_COM1_BTN" ? "     UHF     BOTH       "
                 : _com != null ? "        VHF  ON         "
                 : $" UHF {Mark(2)}{Field(Uhf, UhfFreq)}  STPT {Mark(0)}  1 ");
@@ -499,6 +499,45 @@ public class F16CRmpRadioTests
         rig.Press(RadioPanelKey.ShowComm1);
         rig.Run(3_000);
         Assert.StartsWith(" UHF", rig.State.DedLine1);
+    }
+
+    [Fact]
+    public void LeavingBeforeTheDedConfirmsASwapStillExchangesTheStandby()
+    {
+        var rig = new Rig();
+        rig.Press(RadioPanelKey.ShowIls);
+        rig.Run(1_000);
+        rig.DedLate = true;
+        rig.Press(RadioPanelKey.FineUp, RadioPanelKey.Swap);
+        while (!rig.Sent.Contains(("ICP_ENTR_BTN", "1"))) rig.Run(70);
+        rig.Press(RadioPanelKey.ShowComm1);
+        rig.Run(210);
+        rig.DedLate = false;
+        rig.Run(2_000);
+        Assert.StartsWith(" UHF", rig.State.DedLine1);
+
+        rig.Press(RadioPanelKey.ShowIls);
+        rig.Run(1_000);
+        Assert.Equal(("108.15", "108.10"), rig.Shown);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(70)]
+    [InlineData(140)]
+    [InlineData(280)]
+    public void ComingStraightBackToTheIlsKeepsItsPageUp(int ms)
+    {
+        var rig = new Rig();
+        rig.Press(RadioPanelKey.ShowIls);
+        rig.Run(1_000);
+        rig.Press(RadioPanelKey.ShowComm1);
+        rig.Run(ms);
+        rig.Press(RadioPanelKey.ShowIls);
+        rig.Run(4_000);
+
+        Assert.StartsWith(" TCN", rig.State.DedLine1);
+        Assert.Equal(ms == 0 ? 2 : 6, rig.Sent.Count);
     }
 
     [Fact]

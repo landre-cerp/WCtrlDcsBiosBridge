@@ -368,7 +368,7 @@ internal sealed class F16C_RmpRadio
                     break;
                 case RadioPanelKey.ShowIls:
                     _ilsShown = true;
-                    if (_state.IlsOn && !OnIlsPage) StartIlsTask(null);
+                    if (_state.IlsOn) ShowIlsPage();
                     break;
                 case var _ when _ilsShown:
                     if (_state.IlsOn && _ilsKhz is int ilsKhz) OnIlsKey(key, ilsKhz);
@@ -424,11 +424,29 @@ internal sealed class F16C_RmpRadio
         else if (OnMainPage || _buttons.Count > 0) _ilsTask = new IlsTask(IlsStep.Open, khz, _nowMs() + IlsStartMs);
     }
 
+    private void ShowIlsPage()
+    {
+        if (_ilsTask is { Step: IlsStep.Return } leaving)
+        {
+            // Not left yet: it stays up. Once RTN is out, it is opened again from the main page.
+            _ilsTask = leaving.Tries == 0
+                ? new IlsTask(IlsStep.Type, null, leaving.Until)
+                : new IlsTask(IlsStep.Open, null, _nowMs() + IlsStartMs);
+        }
+        else if (!OnIlsPage)
+        {
+            StartIlsTask(null);
+        }
+    }
+
     /// <summary>Back to the radios, and to the main page if the T-ILS page is still up.</summary>
     private void LeaveIls()
     {
         if (!_ilsShown) return;
         _ilsShown = false;
+
+        // The DED has yet to show the frequency just typed: the page is left after that.
+        if (_ilsTask is { Step: IlsStep.Confirm } && OnIlsPage) return;
 
         // Asked for but not yet up: it is left as soon as it is.
         var opening = _ilsTask is { Step: IlsStep.Type } && IsOnMainPage(_uhf);
@@ -477,7 +495,8 @@ internal sealed class F16C_RmpRadio
                 TypeIls(task, now);
                 break;
             case IlsStep.Confirm:
-                if (_ilsKhz == task.Khz || now >= task.Until) _ilsTask = null;
+                if (_ilsKhz != task.Khz && now < task.Until) break;
+                _ilsTask = _ilsShown ? null : new IlsTask(IlsStep.Return, null, now + IlsAnswerMs);
                 break;
             case IlsStep.Return:
                 if (task.Tries > 0 && now < task.Until) break;

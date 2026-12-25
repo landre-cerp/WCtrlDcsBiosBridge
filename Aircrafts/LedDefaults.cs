@@ -259,6 +259,7 @@ public static class LedDefaults
             {
                 [FlightDeckSignal.RadioSlot1] = "RMP VHF1 key",
                 [FlightDeckSignal.RadioSlot2] = "RMP VHF2 key",
+                [FlightDeckSignal.RadioIls] = "RMP ILS key",
             },
             McduLeds = new[]
             {
@@ -345,7 +346,6 @@ public static class LedDefaults
             {
                 [FlightDeckSignal.RadioSlot1] = "RMP VHF1 key",
                 [FlightDeckSignal.RadioSlot2] = "RMP VHF2 key",
-                [FlightDeckSignal.RadioIls] = "RMP ILS key",
             },
         },
     };

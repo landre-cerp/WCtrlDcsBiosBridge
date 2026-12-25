@@ -141,6 +141,13 @@ public class LedDefaultsTests
         Assert.Empty(LedDefaults.ForDisplayName("Su-27").Signals);
 
     [Fact]
+    public void OnlyTheF16CLightsTheIlsKeyOfARadioPanel()
+    {
+        Assert.NotNull(LedDefaults.ForDisplayName("F-16C").For(FlightDeckSignal.RadioIls).ComputedFrom);
+        Assert.Null(LedDefaults.ForDisplayName("F-14B").For(FlightDeckSignal.RadioIls).ComputedFrom);
+    }
+
+    [Fact]
     public void McduDefaultsAreDeclaredForTheAircraftThatHadThem()
     {
         Assert.Equal("MASTER_CAUTION", LedDefaults.ForDisplayName("A-10C").For(McduLed.Fail).Describe());
