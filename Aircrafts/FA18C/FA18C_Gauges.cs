@@ -39,7 +39,8 @@ internal static class FA18C_Gauges
 
     /// <summary>
     /// The pressure setting in hundredths of inHg (2992 for 29.92). The last drum shows both the
-    /// tens and the units, from 26 to 31.
+    /// tens and the units, from 26 to 31. A drum only turns while the one below goes from 9 to 0, and
+    /// by as much, so they all round together.
     /// </summary>
     public static int ToPressure(double hundredthsDrum, double tenthsDrum, double inchesDrum) =>
         (int)Math.Round(26 + 5 * inchesDrum) * 100
