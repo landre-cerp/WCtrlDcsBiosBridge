@@ -9,12 +9,6 @@ namespace WCtrlDcsBiosBridge.Aircrafts.F14;
 /// </summary>
 internal static class F14_Gauges
 {
-    /// <summary>
-    /// The thousands drums really turn over the last 30 ft or so, but lag in a steep climb or dive.
-    /// 100 ft reads them properly both ways.
-    /// </summary>
-    public const int AltimeterTurnover = 100;
-
     // Distance from the needle's middle position. The gauge is symmetrical.
     private static readonly (double Distance, double Value)[] VerticalSpeedMarks =
     {
@@ -38,15 +32,53 @@ internal static class F14_Gauges
         return Math.Sign(offset) * (int)VerticalSpeedMarks[^1].Value;
     }
 
-    /// <summary>
-    /// The pressure setting in hundredths of inHg, from its four drums, the highest digit first.
-    /// Only the last drum stands between two digits: the others creep forward with the ones below.
-    /// </summary>
-    public static int ToPressure(IReadOnlyList<double> drums) =>
-        Passed(drums[0]) * 1000 + Passed(drums[1]) * 100 + Passed(drums[2]) * 10 + (int)Math.Round(drums[3] * 10);
+    /// <summary>The altitude, from the thousands drums and the pointer that gives the last three digits.</summary>
+    public static int ToFeet(double tenThousandsDrum, double thousandsDrum, double pointer)
+    {
+        var below = pointer * 10;
+        var thousands = Digit(thousandsDrum, ref below);
+        var tenThousands = Digit(tenThousandsDrum, ref below);
 
-    // The margin absorbs a drum resting a hair before its digit.
-    private static int Passed(double drum) => (int)Math.Floor(drum * 10 + 0.005);
+        return tenThousands * 10000 + thousands * 1000 + Math.Min(999, (int)Math.Round(pointer * 1000));
+    }
+
+    /// <summary>
+    /// The pressure setting in hundredths of inHg (2992 for 29.92), from its four drums, the
+    /// highest digit first.
+    /// </summary>
+    public static int ToPressure(IReadOnlyList<double> drums)
+    {
+        var below = drums[3] * 10;
+        // Rounds up to 10 while the drums above still show the digits before the carry.
+        var last = (int)Math.Round(below);
+        var tenths = Digit(drums[2], ref below);
+        var units = Digit(drums[1], ref below);
+        var tens = Digit(drums[0], ref below);
+
+        return tens * 1000 + units * 100 + tenths * 10 + last;
+    }
+
+    /// <summary>
+    /// The digit a drum shows, knowing where the one <paramref name="below"/> it stands, from 0 to 10.
+    /// A drum creeps towards its next digit as the one below turns, and can lag behind it.
+    /// </summary>
+    /// <param name="below">Becomes this drum's own position, for the one above.</param>
+    private static int Digit(double drum, ref double below)
+    {
+        var position = drum * 10;
+        var digit = below switch
+        {
+            // The one below has carried: this drum is at its digit, or about to reach it.
+            < 5 => (int)Math.Round(position),
+            // The margin absorbs the rounding of the exported position.
+            < 9.9 => (int)Math.Floor(position + 0.0005),
+            // About to carry: a drum already at a digit got there first.
+            _ => (int)Math.Floor(position - 0.05),
+        };
+
+        below = digit switch { 10 => 0, < 0 => 10, _ => position };
+        return (digit + 10) % 10;
+    }
 
     /// <summary>The HSD's selected course: one turn of its knob is 360 degrees.</summary>
     public static int ToCourse(uint raw, int maxValue) => (int)Math.Round(360.0 * raw / maxValue) % 360;

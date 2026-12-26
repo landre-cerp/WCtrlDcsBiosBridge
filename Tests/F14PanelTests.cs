@@ -17,8 +17,16 @@ public class F14PanelTests
     [InlineData(0.0033, 0.7426, 0.9843, 7984)]
     [InlineData(0.0074, 0.8613, 0.9915, 8992)]
     [InlineData(0.2, 0.3, 0.1276, 23128)]
+    [InlineData(0.0, 0.5266, 0.9746, 5975)]
+    [InlineData(0.0, 0.617, 0.9617, 6962)]
+    [InlineData(0.0, 0.5877, 0.0, 6000)]
+    // Just before and just after a carry, drums still or lagging.
+    [InlineData(0.0, 0.5, 0.96, 5960)]
+    [InlineData(0.0, 0.6, 0.999, 5999)]
+    [InlineData(0.0998, 0.998, 0.01, 10010)]
+    [InlineData(0.1, 0.0, 0.999, 9999)]
     public void ReadsTheAltimeter(double tenThousands, double thousands, double pointer, int feet) =>
-        Assert.Equal(feet, DrumAltimeter.ToFeet(tenThousands, thousands, pointer, F14_Gauges.AltimeterTurnover));
+        Assert.Equal(feet, F14_Gauges.ToFeet(tenThousands, thousands, pointer));
 
     [Theory]
     [InlineData(0.295, 0.9506, 0.9075, 0.9, 2999)]
@@ -28,6 +36,12 @@ public class F14PanelTests
     [InlineData(0.2857, 0.925, 0.9015, 0.6886, 2997)]
     [InlineData(0.2494, 0.9072, 0.8231, 0.9253, 2989)]
     [InlineData(0.2451, 0.906, 0.8002, 0.7001, 2987)]
+    [InlineData(0.2607, 0.9086, 0.9, 0.2, 2992)]
+    [InlineData(0.2996, 0.996, 0.996, 0.96, 3000)]
+    [InlineData(0.2999, 0.9999, 0.9999, 0.99, 3000)]
+    [InlineData(0.29989, 0.99989, 0.99989, 0.98999, 3000)]
+    [InlineData(0.29, 0.9, 0.59999, 0.5, 2965)]
+    [InlineData(0.29998, 0.0, 0.0, 0.0, 3000)]
     public void ReadsThePressureSetting(double first, double second, double third, double fourth, int pressure) =>
         Assert.Equal(pressure, F14_Gauges.ToPressure(new[] { first, second, third, fourth }));
 

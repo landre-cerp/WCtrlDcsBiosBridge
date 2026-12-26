@@ -96,8 +96,7 @@ internal partial class F14_Listener : AircraftListener
         void Watch(string control, Action<double> update) => RegisterUInt(control, (ctrl, v) =>
         {
             update((double)v / ctrl.MaxValue);
-            FlightDeck.Altitude = DrumAltimeter.ToFeet(
-                tenThousandsDrum, thousandsDrum, pointer, F14_Gauges.AltimeterTurnover);
+            FlightDeck.Altitude = F14_Gauges.ToFeet(tenThousandsDrum, thousandsDrum, pointer);
         });
         Watch("PLT_ALT_METER_10000", v => tenThousandsDrum = v);
         Watch("PLT_ALT_METER_1000", v => thousandsDrum = v);
