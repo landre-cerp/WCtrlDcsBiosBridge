@@ -90,6 +90,14 @@ public class F16CPanelTests
     }
 
     [Fact]
+    public void AComputedPanelLedIsFoundWhateverItsCase()
+    {
+        var defaults = LedDefaults.ForDisplayName("F-16C");
+
+        Assert.Equal("AP_PITCH_SW", defaults.For(LedDeviceFamily.Pap3, "CMDA").ComputedFrom);
+    }
+
+    [Fact]
     public void EveryComputedPanelLedIsARealLed()
     {
         foreach (var descriptor in AircraftRegistry.All)

@@ -168,9 +168,10 @@ public sealed class AircraftLedDefaults
 
         if (direct != null) return LedDefaultInfo.From(direct.Describe());
 
-        return ComputedPanelLeds.TryGetValue((family, ledId), out var from)
-            ? LedDefaultInfo.Computed(from)
-            : LedDefaultInfo.None;
+        var computed = ComputedPanelLeds.FirstOrDefault(l =>
+            l.Key.Device == family && string.Equals(l.Key.Led, ledId, StringComparison.OrdinalIgnoreCase));
+
+        return computed.Value != null ? LedDefaultInfo.Computed(computed.Value) : LedDefaultInfo.None;
     }
 }
 
