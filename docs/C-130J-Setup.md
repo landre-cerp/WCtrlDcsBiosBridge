@@ -62,7 +62,7 @@ The windows show what the crew has **selected**, read off the PFD by the export 
 | Speed | Reference airspeed. C/O or SPD/MACH shows it as a Mach number |
 | Heading | Selected heading |
 | Altitude | Selected altitude |
-| V/S | The aircraft's actual vertical speed, to 50 ft/min. On the PAP3, the selected angle while the pilot's reference selector is on FPA |
+| V/S | The aircraft's actual vertical speed, to 50 ft/min, or the selected angle while the pilot's reference selector is on FPA. The FCU's window stops at 9.9° |
 | Left course (PAP3) | The pilot's course, blank while the INAV has no active leg |
 | EFIS altimeter setting | The pilot's, in inches or hectopascals as set in the cockpit |
 
