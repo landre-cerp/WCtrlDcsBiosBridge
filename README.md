@@ -72,7 +72,7 @@ See each aircraft's page for specifics.
 
 **LEDs** are yours to assign: on the **LEDs** tab, bind any DCS-BIOS indicator of the aircraft
 you fly to any LED on your panels — the FCU/EFIS and PAP3 legends (AP1, CMD A, …) light up only
-this way, except on the C-130J, the A-10C and the M-2000C, which light some of them out of the box.
+this way, except on the C-130J, the A-10C, the F-16C and the M-2000C, which light some of them out of the box.
 See [LED mapping](docs/LED-Mapping.md).
 
 ## Installation

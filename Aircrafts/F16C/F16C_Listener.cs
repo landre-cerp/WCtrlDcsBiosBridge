@@ -93,7 +93,57 @@ internal partial class F16C_Listener : AircraftListener
     {
         // Gear lights and the master caution are declared in LedDefaults.
 
+        RegisterActualValues(speed: false, altitude: false, mach: false);
+
+        RegisterUInt("AIRSPEED", (ctrl, v) => FlightDeck.Speed = F16C_Gauges.ToKnots(v, ctrl.MaxValue));
+        RegisterUInt("VVI", (ctrl, v) => FlightDeck.VerticalSpeed = F16C_Gauges.ToFeetPerMinute(v, ctrl.MaxValue));
+        RegisterStr("EHSI_COURSE", v => FlightDeck.PltCourse = F16C_Gauges.ToCourse(v));
+
+        RegisterMach();
+        RegisterAltimeter();
+
+        var autopilot = new F16C_Autopilot(FlightDeck);
+        RegisterUInt("AP_PITCH_SW", autopilot.SetPitch);
+        RegisterUInt("AP_ROLL_SW", autopilot.SetRoll);
+
         RegisterRadioPanel();
+    }
+
+    private void RegisterMach()
+    {
+        int dial = 0;
+        uint indicatedKnots = 0, feet = 0;
+        void Update() => FlightDeck.Mach =
+            F16C_Gauges.MachBelowTheStop(dial, Airspeed.ToMachHundredths(indicatedKnots, feet));
+
+        RegisterUInt("MACH_INDICATOR", (ctrl, v) => { dial = F16C_Gauges.ToMachHundredths(v, ctrl.MaxValue); Update(); });
+        RegisterUInt("IAS_US_INT", v => { indicatedKnots = v; Update(); });
+        RegisterUInt("ALT_MSL_FT", v => { feet = v; Update(); });
+    }
+
+    private void RegisterAltimeter()
+    {
+        double tenThousandsDrum = 0, thousandsDrum = 0, pointer = 0;
+        void Watch(string control, Action<double> update) => RegisterUInt(control, (ctrl, v) =>
+        {
+            update((double)v / ctrl.MaxValue);
+            FlightDeck.Altitude = DrumAltimeter.ToFeet(
+                tenThousandsDrum, thousandsDrum, pointer, F16C_Gauges.AltimeterTurnover);
+        });
+        Watch("ALT_10000_FT_CNT", v => tenThousandsDrum = v);
+        Watch("ALT_1000_FT_CNT", v => thousandsDrum = v);
+        Watch("ALT_100_FT_PTR", v => pointer = v);
+
+        var pressureDrums = new double[4];
+        for (var i = 0; i < pressureDrums.Length; i++)
+        {
+            var drum = i;
+            RegisterUInt($"ALT_PRESSURE_DRUM_{drum}_CNT", (ctrl, v) =>
+            {
+                pressureDrums[drum] = (double)v / ctrl.MaxValue;
+                FlightDeck.BaroPressure = DrumAltimeter.ToPressure(pressureDrums);
+            });
+        }
     }
 
     private void RegisterRadioPanel()

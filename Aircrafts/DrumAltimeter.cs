@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace WCtrlDcsBiosBridge.Aircrafts;
 
@@ -19,6 +20,13 @@ internal static class DrumAltimeter
 
         return tenThousands * 10000 + thousands * 1000 + feet;
     }
+
+    /// <summary>
+    /// The pressure setting in hundredths of inHg (2992 for 29.92), from its four drums, the
+    /// lowest digit first.
+    /// </summary>
+    public static int ToPressure(IReadOnlyList<double> drums) =>
+        Digit(drums[3], 0) * 1000 + Digit(drums[2], 0) * 100 + Digit(drums[1], 0) * 10 + Digit(drums[0], 0);
 
     private static int Digit(double drum, double turned) =>
         ((int)Math.Round(drum * 10 - turned) + 10) % 10;

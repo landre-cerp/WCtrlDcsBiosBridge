@@ -5,6 +5,24 @@ namespace WCtrlDcsBiosBridge.Tests;
 
 public class DrumAltimeterTests
 {
+    // Drum positions recorded in the F-16C, the lowest digit first.
+    [Theory]
+    [InlineData(0.2134, 0.9, 0.9, 0.2, 2992)]
+    [InlineData(0.9182, 0.8182, 0.9, 0.2, 2989)]
+    [InlineData(0.9221, 0.9221, 0.9221, 0.222, 2999)]
+    [InlineData(0.0402, 0.0, 0.0, 0.3, 3000)]
+    public void ReadsThePressureSetting(double ones, double tens, double hundreds, double thousands, int setting) =>
+        Assert.Equal(setting, DrumAltimeter.ToPressure(new[] { ones, tens, hundreds, thousands }));
+
+    // Drum and pointer positions recorded in flight.
+    [Theory]
+    [InlineData(0.0, 0.2, 0.896, 2896)]
+    [InlineData(0.0, 0.409, 0.909, 4909)]
+    [InlineData(0.188, 0.988, 0.988, 19988)]
+    [InlineData(0.2, 0.898, 0.999, 28999)]
+    public void ReadsTheAltitudesSeenInTheF16C(double tenThousands, double thousands, double pointer, int feet) =>
+        Assert.Equal(feet, DrumAltimeter.ToFeet(tenThousands, thousands, pointer, F16C_Gauges.AltimeterTurnover));
+
     [Fact]
     public void ReadsTheAltitudeSeenInTheA10C() =>
         Assert.Equal(11362, DrumAltimeter.ToFeet(0.100, 0.100, 0.362, turnover: 100));

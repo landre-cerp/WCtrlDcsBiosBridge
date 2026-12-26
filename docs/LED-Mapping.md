@@ -109,6 +109,19 @@ engaged, so CMD A and AP1 stay dark. The HUD shows it.
 The altitude shown on both panels is the one set on the autopilot's selector or, while that is at
 zero, the altimeter's. The heading is the aircraft's own: DCS-BIOS has no selected one.
 
+## The F-16C's autopilot switches
+
+| Autopilot switches | PAP3 | FCU |
+|---|---|---|
+| PITCH away from A/P OFF | CMD A | AP1 |
+| PITCH on ALT HOLD | ALT HOLD | the dot beside the altitude |
+| ROLL on HDG SEL | HDG SEL | the dot beside the heading |
+| ROLL on STRG SEL | LNAV | — |
+
+The ROLL modes only light while PITCH is away from A/P OFF. The LEDs show where the switches are, not
+what the aircraft does: they stay lit while the pilot overrides the autopilot. The heading shown is the aircraft's own:
+DCS-BIOS has no selected one.
+
 ## The file
 
 Bindings live in `ledmappings.json`, next to the executable, apart from `useroptions.json` so

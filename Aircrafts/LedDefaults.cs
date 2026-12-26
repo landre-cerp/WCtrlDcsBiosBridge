@@ -135,6 +135,10 @@ public sealed class AircraftLedDefaults
     public IReadOnlyDictionary<McduLed, string> ComputedMcduLeds { get; init; } =
         new Dictionary<McduLed, string>();
 
+    /// <summary>Frontpanel LEDs derived in code, as <see cref="ComputedSignals"/>.</summary>
+    public IReadOnlyDictionary<(LedDeviceFamily Device, string Led), string> ComputedPanelLeds { get; init; } =
+        new Dictionary<(LedDeviceFamily, string), string>();
+
     public static readonly AircraftLedDefaults None = new();
 
     public LedDefaultInfo For(FlightDeckSignal signal)
@@ -162,7 +166,11 @@ public sealed class AircraftLedDefaults
         var direct = PanelLeds.FirstOrDefault(l =>
             l.Device == family && string.Equals(l.Led, ledId, StringComparison.OrdinalIgnoreCase));
 
-        return direct != null ? LedDefaultInfo.From(direct.Describe()) : LedDefaultInfo.None;
+        if (direct != null) return LedDefaultInfo.From(direct.Describe());
+
+        return ComputedPanelLeds.TryGetValue((family, ledId), out var from)
+            ? LedDefaultInfo.Computed(from)
+            : LedDefaultInfo.None;
     }
 }
 
@@ -307,6 +315,14 @@ public static class LedDefaults
         // F-16C
         [17] = new AircraftLedDefaults
         {
+            ComputedPanelLeds = new Dictionary<(LedDeviceFamily, string), string>
+            {
+                [(LedDeviceFamily.Pap3, "CmdA")] = "AP_PITCH_SW",
+                [(LedDeviceFamily.Pap3, "AltHold")] = "AP_PITCH_SW",
+                [(LedDeviceFamily.Pap3, "HdgSel")] = "AP_ROLL_SW, AP_PITCH_SW",
+                [(LedDeviceFamily.Pap3, "Lnav")] = "AP_ROLL_SW, AP_PITCH_SW",
+                [(LedDeviceFamily.FcuEfis, "Ap1")] = "AP_PITCH_SW",
+            },
             Signals = new[]
             {
                 new SignalDefault(FlightDeckSignal.GearLeftDown, "LIGHT_GEAR_L"),
