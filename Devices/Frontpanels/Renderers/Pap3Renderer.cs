@@ -18,7 +18,33 @@ internal class Pap3Renderer : FrontpanelRenderer
     {
     }
 
-    private (int? Speed, int? Heading, int? Altitude, int? VerticalSpeed, int? PltCourse, int? CplCourse)? _lastSent;
+    private FlightDeckState? _model;
+
+    public override void OnAttach(FlightDeckState model)
+    {
+        _model = model;
+        foreach (var adapter in adapters)
+        {
+            if (adapter is Pap3Adapter panel) panel.ControlActivated += OnControl;
+        }
+    }
+
+    public override void OnDetach()
+    {
+        foreach (var adapter in adapters)
+        {
+            if (adapter is Pap3Adapter panel) panel.ControlActivated -= OnControl;
+        }
+        _model = null;
+    }
+
+    // C/O is the only key used, and only for the display.
+    internal void OnControl(string controlId)
+    {
+        if (controlId == nameof(Control.CO)) _model?.ToggleMach();
+    }
+
+    private ((int? Value, bool IsMach) Speed, int? Heading, int? Altitude, int? VerticalSpeed, int? PltCourse, int? CplCourse)? _lastSent;
 
     public override void Invalidate()
     {
@@ -31,10 +57,11 @@ internal class Pap3Renderer : FrontpanelRenderer
         ApplyBrightness(model);
 
         // A frame is four HID writes, so only one that differs from the last is sent.
-        var frame = (model.Speed, model.Heading, model.Altitude, model.VerticalSpeed, model.PltCourse, model.CplCourse);
+        var frame = (Speed: model.SpeedWindow, model.Heading, model.Altitude, model.VerticalSpeed, model.PltCourse, model.CplCourse);
         if (_lastSent == frame) return;
 
-        _state.Speed = frame.Speed;
+        _state.Speed = frame.Speed.Value;
+        _state.SpeedIsMach = frame.Speed.IsMach;
         _state.Heading = frame.Heading;
         _state.Altitude = frame.Altitude;
         _state.VerticalSpeed = frame.VerticalSpeed;

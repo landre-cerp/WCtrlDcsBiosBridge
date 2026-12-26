@@ -22,6 +22,31 @@ public class Pap3Adapter : IFrontpanelAdapter
         DisplayName = displayName ?? throw new ArgumentNullException(nameof(displayName));
     }
 
+    /// <summary>
+    /// Raised on the device's input thread when a control is used, with its name as it appears in
+    /// <c>WwDevicesDotNet.Winctrl.Pap3.Control</c>.
+    /// </summary>
+    /// <remarks>
+    /// The device outlives this adapter, so it is only listened to while somebody listens here.
+    /// </remarks>
+    public event Action<string>? ControlActivated
+    {
+        add
+        {
+            if (_controlActivated == null) _device.ControlActivated += OnDeviceControl;
+            _controlActivated += value;
+        }
+        remove
+        {
+            _controlActivated -= value;
+            if (_controlActivated == null) _device.ControlActivated -= OnDeviceControl;
+        }
+    }
+
+    private Action<string>? _controlActivated;
+
+    private void OnDeviceControl(object? sender, FrontpanelEventArgs e) => _controlActivated?.Invoke(e.ControlId);
+
     public void Reset()
     {
         _device.Reset();

@@ -624,13 +624,19 @@ internal abstract class AircraftListener : IDcsBiosListener, IDisposable
 
     /// <summary>
     /// Shows the actual airspeed, magnetic heading and MSL altitude, which DCS-BIOS exports for
-    /// every aircraft. Turn one off when the aircraft exports its selected value instead.
+    /// every aircraft. Turn one off when the aircraft exports its selected value instead. The Mach
+    /// number, worked out from the airspeed and the altitude, always comes along.
     /// </summary>
     protected void RegisterActualValues(bool speed = true, bool heading = true, bool altitude = true)
     {
         if (speed) RegisterUInt("IAS_US_INT", v => FlightDeck.Speed = (int)v);
         if (heading) RegisterUInt("HDG_DEG_MAG", v => FlightDeck.Heading = (int)v);
         if (altitude) RegisterUInt("ALT_MSL_FT", v => FlightDeck.Altitude = (int)v);
+
+        uint indicatedKnots = 0, feet = 0;
+        void UpdateMach() => FlightDeck.Mach = Airspeed.ToMachHundredths(indicatedKnots, feet);
+        RegisterUInt("IAS_US_INT", v => { indicatedKnots = v; UpdateMach(); });
+        RegisterUInt("ALT_MSL_FT", v => { feet = v; UpdateMach(); });
     }
 
     public void DcsBiosConnectionActive(object sender, DCSBIOSConnectionEventArgs e)

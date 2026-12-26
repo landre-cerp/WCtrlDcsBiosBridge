@@ -51,6 +51,8 @@ Contributions: Smreki F15E , Mustang038 M200C, F16C Poussedebamboo, F18 Iefi pag
 
 **Front panels** (FCU/EFIS, PAP3, AGP32, RMP32) render whatever the active aircraft publishes.
 The **A-10C** drives the full set (flight data, gear LEDs, and the chrono/UTC/ET clock on the AGP32).
+C/O on the PAP3, or SPD/MACH on the FCU, changes the speed window over between knots and Mach. The
+key only changes the display: nothing is sent to DCS, and a binding you gave it there still works.
 The **F-14B** drives the AGP32 gear lights and clock. The **OH-58D** drives the AGP32 UTC clock.
 The **UH-1H** drives the RMP32 radio panel: the radio picked on the intercom selector, with
 its active and standby frequencies, the ADF and the VHF NAV. The **F-14B** and **F-14B(U)** drive

@@ -76,6 +76,60 @@ public class Pap3RendererTests
     }
 
     [Fact]
+    public void ChangeOverSwitchesTheSpeedToMachAndBack()
+    {
+        var model = new FlightDeckState { Speed = 250, Mach = 47 };
+        _renderer.OnAttach(model);
+
+        _renderer.OnControl("CO");
+        _renderer.RenderDisplay(model);
+        Assert.True(_adapter.Last!.SpeedIsMach);
+
+        _renderer.OnControl("CO");
+        _renderer.RenderDisplay(model);
+        Assert.False(_adapter.Last.SpeedIsMach);
+
+        Assert.Equal(new[] { "047", "250" }, _adapter.Speeds);
+    }
+
+    [Fact]
+    public void PressesOnTwoPanelsAtOnceAllCount()
+    {
+        var model = new FlightDeckState { Speed = 250, Mach = 47 };
+
+        Parallel.For(0, 1_000_000, _ => model.ToggleMach());
+        Assert.False(model.SpeedWindow.IsMach);
+
+        Parallel.For(0, 1_000_001, _ => model.ToggleMach());
+        Assert.True(model.SpeedWindow.IsMach);
+    }
+
+    [Fact]
+    public void AnotherKeyLeavesTheSpeedAlone()
+    {
+        var model = new FlightDeckState { Speed = 250, Mach = 47 };
+        _renderer.OnAttach(model);
+
+        _renderer.OnControl("CmdA");
+        _renderer.RenderDisplay(model);
+
+        Assert.Equal(new[] { "250" }, _adapter.Speeds);
+    }
+
+    [Fact]
+    public void WithoutAMachNumberTheSpeedStaysInKnots()
+    {
+        var model = new FlightDeckState { Speed = 250 };
+        _renderer.OnAttach(model);
+
+        _renderer.OnControl("CO");
+        _renderer.RenderDisplay(model);
+
+        Assert.Equal(new[] { "250" }, _adapter.Speeds);
+        Assert.False(_adapter.Last!.SpeedIsMach);
+    }
+
+    [Fact]
     public void AResetPanelGetsTheSameFrameAgain()
     {
         var model = new FlightDeckState { Speed = 250 };
