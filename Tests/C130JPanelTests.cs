@@ -75,6 +75,39 @@ public class C130JPanelTests
     }
 
     [Theory]
+    [InlineData(1000u, 1300u, true)]
+    [InlineData(1000u, 1301u, false)]
+    [InlineData(65500u, 100u, true)] // the counter wrapped
+    [InlineData(65500u, 300u, false)]
+    public void DropsTheSelectedValuesOnceTheExportStops(uint received, uint now, bool kept)
+    {
+        var (deck, panel) = InFlight();
+        panel.SetGameTime(received);
+        panel.SetLiveExport(new PanelData(188, 10000, 2, 29, 2992), -650);
+
+        panel.SetGameTime(now);
+
+        Assert.Equal(kept ? (188, 2, 10000) : (189, 69, 4655), (deck.Speed, deck.Heading, deck.Altitude));
+        Assert.Equal(kept ? 29 : null, deck.PltCourse);
+        Assert.Equal(kept ? 2992 : null, deck.BaroPressure);
+        Assert.Equal(kept ? -650 : null, deck.VerticalSpeed);
+    }
+
+    [Fact]
+    public void ShowsTheSelectedValuesAgainWhenTheExportResumes()
+    {
+        var (deck, panel) = InFlight();
+        panel.SetLiveExport(new PanelData(188, 10000, 2, 29, 2992), 0);
+        panel.SetGameTime(5000);
+        Assert.Equal(189, deck.Speed);
+
+        panel.SetLiveExport(new PanelData(188, 10000, 2, 29, 2992), 0);
+        panel.SetGameTime(5010);
+
+        Assert.Equal(188, deck.Speed);
+    }
+
+    [Theory]
     [InlineData("Ap1", "PLT_MODE_ANNUNCIATOR_AP_ON")]
     [InlineData("AThr", "PLT_AP_MODE_AT_L")]
     [InlineData("Appr", "PLT_AP_MODE_APPR_L")]

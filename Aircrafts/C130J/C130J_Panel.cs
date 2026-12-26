@@ -14,17 +14,38 @@ internal sealed class C130J_Panel(FlightDeckState flightDeck)
     private int? _speed, _heading, _altitude;
     private PanelData? _selected;
 
+    // In hundredths of a second of game time, so that a paused game does not look like a lost export.
+    private const ushort LiveExportTimeout = 300;
+    private ushort _time, _receivedAt;
+    private bool _live;
+
     public void SetSpeed(uint knots) => Update(() => _speed = (int)knots);
     public void SetHeading(uint degrees) => Update(() => _heading = (int)degrees);
     public void SetAltitude(uint feet) => Update(() => _altitude = (int)feet);
 
     public void SetLiveExport(PanelData? selected, int? feetPerMinute) => Update(() =>
     {
+        _live = true;
+        _receivedAt = _time;
+        ShowLiveExport(selected, feetPerMinute);
+    });
+
+    /// <summary>The low word of the game time. Drops the live export once it has stopped.</summary>
+    public void SetGameTime(uint hundredths) => Update(() =>
+    {
+        _time = (ushort)hundredths;
+        if (!_live || (ushort)(_time - _receivedAt) <= LiveExportTimeout) return;
+        _live = false;
+        ShowLiveExport(null, null);
+    });
+
+    private void ShowLiveExport(PanelData? selected, int? feetPerMinute)
+    {
         _selected = selected;
         flightDeck.VerticalSpeed = feetPerMinute;
         flightDeck.PltCourse = selected?.Course;
         flightDeck.BaroPressure = selected?.Baro;
-    });
+    }
 
     private void Update(Action change)
     {
