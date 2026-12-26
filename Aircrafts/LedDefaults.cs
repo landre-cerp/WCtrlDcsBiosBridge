@@ -288,6 +288,20 @@ public static class LedDefaults
                 [McduLed.Ind] = "PCN light register (MIP)",
                 [McduLed.Rdy] = "PCN light register (PRET)",
             },
+            // The autopilot panel's lamps. Its amber P means the pilot has the stick while the
+            // autopilot waits, the nearest thing to control wheel steering.
+            PanelLeds = new[]
+            {
+                new PanelLedDefault(LedDeviceFamily.Pap3, "CmdA",    "AP_MASTER_VERT"),
+                new PanelLedDefault(LedDeviceFamily.Pap3, "CwsA",    "AP_MASTER_AMBRE"),
+                new PanelLedDefault(LedDeviceFamily.Pap3, "AltHold", "AP_ALT_VERT"),
+                new PanelLedDefault(LedDeviceFamily.Pap3, "LvlChg",  "AP_SELECT_ALT_VERT"),
+                new PanelLedDefault(LedDeviceFamily.Pap3, "VorLoc",  "AP_L_VERT"),
+                new PanelLedDefault(LedDeviceFamily.Pap3, "App",     "AP_G_VERT"),
+                new PanelLedDefault(LedDeviceFamily.FcuEfis, "Ap1",  "AP_MASTER_VERT"),
+                new PanelLedDefault(LedDeviceFamily.FcuEfis, "Loc",  "AP_L_VERT"),
+                new PanelLedDefault(LedDeviceFamily.FcuEfis, "Appr", "AP_G_VERT"),
+            },
         },
 
         // F-16C

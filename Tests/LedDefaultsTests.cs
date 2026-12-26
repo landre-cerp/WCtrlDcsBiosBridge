@@ -299,6 +299,17 @@ public class LedDefaultsTests
     }
 
     [Fact]
+    public void TheM2000CDrivesThePanelsFromItsAutopilotLamps()
+    {
+        var defaults = LedDefaults.ForDisplayName("M-2000C");
+
+        Assert.Equal("AP_MASTER_VERT", defaults.For(LedDeviceFamily.Pap3, "CmdA").Describe());
+        Assert.Equal("AP_ALT_VERT", defaults.For(LedDeviceFamily.Pap3, "AltHold").Describe());
+        Assert.Equal("AP_MASTER_VERT", defaults.For(LedDeviceFamily.FcuEfis, "Ap1").Describe());
+        Assert.False(defaults.For(LedDeviceFamily.Pap3, "CmdB").Exists);
+    }
+
+    [Fact]
     public void ALedWithoutAPositionLightsOnAnythingButZero()
     {
         var led = new PanelLedDefault(LedDeviceFamily.Pap3, "AtArm", "LASTE_EAC");

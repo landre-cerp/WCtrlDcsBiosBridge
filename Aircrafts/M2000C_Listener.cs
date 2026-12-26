@@ -189,6 +189,42 @@ internal class M2000C_Listener : AircraftListener
     {
         FlightDeck.SegmentBrightnessPercent = 100; // Default to full brightness until we get a DCS-BIOS update with the brightness control
 
+        RegisterActualValues(speed: false, altitude: false);
+
+        RegisterUInt("SPEED_KTS_NEED", (ctrl, v) => FlightDeck.Speed = M2000C_Gauges.ToKnots(v, ctrl.MaxValue));
+        RegisterUInt("VARIO_NEEDLE", (ctrl, v) => FlightDeck.VerticalSpeed = M2000C_Gauges.ToFeetPerMinute(v, ctrl.MaxValue));
+
+        // The altitude set on the autopilot's selector or, while it is at zero, the altimeter's.
+        int tenThousands = 0, thousands = 0, hundreds = 0;
+        double tenThousandsDrum = 0, thousandsDrum = 0, altitudePointer = 0;
+        void UpdateAltitude()
+        {
+            var selected = tenThousands * 10000 + thousands * 1000 + hundreds * 100;
+            FlightDeck.Altitude = selected != 0
+                ? selected
+                : DrumAltimeter.ToFeet(tenThousandsDrum, thousandsDrum, altitudePointer, M2000C_Gauges.AltimeterTurnover);
+        }
+
+        void WatchAltimeter(string control, Action<double> update) => RegisterUInt(control, (ctrl, v) =>
+        {
+            update((double)v / ctrl.MaxValue);
+            UpdateAltitude();
+        });
+        WatchAltimeter("ALT_KCENTS", v => tenThousandsDrum = v);
+        WatchAltimeter("ALT_THOUS", v => thousandsDrum = v);
+        WatchAltimeter("ALT_NEEDLE", v => altitudePointer = v);
+
+        void WatchAltitudeSelector(string control, Action<int> update) => RegisterUInt(control, v =>
+        {
+            update((int)v);
+            UpdateAltitude();
+        });
+        WatchAltitudeSelector("ALT_10K_FT_SEL", v => tenThousands = v);
+        WatchAltitudeSelector("ALT_1K_FT_SEL", v => thousands = v);
+        WatchAltitudeSelector("ALT_100_FT_SEL", v => hundreds = v);
+
+        RegisterUInt("AP_ALT_VERT", v => FlightDeck.AltitudeHold = v != 0);
+
         RegisterRaw(LANDING_GEAR_LEVER_ADDR, data =>
         {
             FlightDeck.GearWarning = ((ushort)data & MASK_GEAR_LEVER_LIGHT) != 0;
