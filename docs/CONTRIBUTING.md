@@ -307,7 +307,7 @@ Populate these in `RegisterFrontpanelControls()`. Renderers read whatever proper
 | `Speed`, `Heading`, `Altitude`, `VerticalSpeed` | `int?` | Indicated airspeed (kt), heading (°), altitude (ft), vertical speed (ft/min). |
 | `Mach` | `int?` | Mach number in hundredths, shown instead of `Speed` once C/O or SPD/MACH is pressed. `RegisterActualValues()` provides it. |
 | `PltCourse`, `CplCourse` | `int?` | Pilot and copilot selected course (°), shown on the PAP3. |
-| `BaroPressure` | `int?` | Barometric pressure in inHg × 100 (e.g. 2992 = 29.92 inHg). |
+| `BaroPressure` | `int?` | Barometric pressure in inHg × 100 (e.g. 2992 = 29.92 inHg) or whole hPa (e.g. 1013). |
 | `GearLeftDown`, `GearNoseDown`, `GearRightDown` | `bool?` | Gear down-and-locked indicators. |
 | `GearWarning` | `bool?` | Gear handle red warning light. |
 | `ClockUtcTime` | `string?` | UTC time as `"HHMMSS"` (e.g. `"123456"` = 12:34:56). |

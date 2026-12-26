@@ -159,7 +159,8 @@ internal class FlightDeckState
 
 
     /// <summary>
-    /// Barometric pressure in inHg * 100 (FCU convention, e.g. 2992 for 29.92 inHg).
+    /// Barometric pressure in inHg * 100 (FCU convention, e.g. 2992 for 29.92 inHg), or in whole
+    /// hPa (1013). The FCU tells them apart by their size.
     /// </summary>
     public int? BaroPressure { get; set; }
 

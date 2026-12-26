@@ -1,0 +1,84 @@
+using Newtonsoft.Json;
+using WCtrlDcsBiosBridge.Aircrafts;
+using WCtrlDcsBiosBridge.Aircrafts.C130J;
+using WCtrlDcsBiosBridge.Devices.Frontpanels;
+using WCtrlDcsBiosBridge.Services;
+using Xunit;
+
+namespace WCtrlDcsBiosBridge.Tests;
+
+public class C130JPanelTests
+{
+    private static (FlightDeckState Deck, C130J_Panel Panel) InFlight()
+    {
+        var deck = new FlightDeckState();
+        var panel = new C130J_Panel(deck);
+        panel.SetSpeed(189);
+        panel.SetHeading(69);
+        panel.SetAltitude(4655);
+        return (deck, panel);
+    }
+
+    [Fact]
+    public void ShowsTheActualValuesWithoutTheLiveExport()
+    {
+        var (deck, _) = InFlight();
+
+        Assert.Equal((189, 69, 4655), (deck.Speed, deck.Heading, deck.Altitude));
+        Assert.NotNull(deck.Mach);
+        Assert.Null(deck.VerticalSpeed);
+        Assert.Null(deck.PltCourse);
+        Assert.Null(deck.BaroPressure);
+    }
+
+    [Fact]
+    public void ShowsTheSelectedValuesFromThePacket()
+    {
+        var (deck, panel) = InFlight();
+        var packet = JsonConvert.DeserializeObject<SimExportData>(
+            """{"ver":6,"panel":{"spd":188,"alt":10000,"hdg":2,"crs":29,"baro":1012},"vs_fpm":-650}""")!;
+
+        panel.SetLiveExport(packet.Panel, packet.VerticalSpeedFpm);
+        panel.SetSpeed(195);
+        panel.SetHeading(70);
+        panel.SetAltitude(4700);
+
+        Assert.Equal((188, 2, 10000), (deck.Speed, deck.Heading, deck.Altitude));
+        Assert.Equal((29, 1012, -650), (deck.PltCourse, deck.BaroPressure, deck.VerticalSpeed));
+    }
+
+    [Fact]
+    public void LeavesAWindowBlankWhenThePfdHidesItsValue()
+    {
+        var (deck, panel) = InFlight();
+
+        panel.SetLiveExport(new PanelData(null, 10000, 2, null, 2992), 0);
+
+        Assert.Null(deck.Speed);
+        Assert.Null(deck.Mach);
+        Assert.Null(deck.PltCourse);
+        Assert.Equal(10000, deck.Altitude);
+    }
+
+    [Fact]
+    public void ReturnsToTheActualValuesWhenNoPfdIsLit()
+    {
+        var (deck, panel) = InFlight();
+        panel.SetLiveExport(new PanelData(188, 10000, 2, 29, 2992), 0);
+
+        panel.SetLiveExport(null, 100);
+
+        Assert.Equal((189, 69, 4655), (deck.Speed, deck.Heading, deck.Altitude));
+        Assert.Null(deck.PltCourse);
+        Assert.Null(deck.BaroPressure);
+        Assert.Equal(100, deck.VerticalSpeed);
+    }
+
+    [Theory]
+    [InlineData("Ap1", "PLT_MODE_ANNUNCIATOR_AP_ON")]
+    [InlineData("AThr", "PLT_AP_MODE_AT_L")]
+    [InlineData("Appr", "PLT_AP_MODE_APPR_L")]
+    public void LightsTheFcu(string led, string control) =>
+        Assert.Equal(control,
+            LedDefaults.For(AircraftRegistry.C130J).For(LedDeviceFamily.FcuEfis, led).Describe());
+}
