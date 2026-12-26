@@ -93,6 +93,18 @@ public class Pap3RendererTests
     }
 
     [Fact]
+    public void PressesOnTwoPanelsAtOnceAllCount()
+    {
+        var model = new FlightDeckState { Speed = 250, Mach = 47 };
+
+        Parallel.For(0, 1_000_000, _ => model.ToggleMach());
+        Assert.False(model.SpeedWindow.IsMach);
+
+        Parallel.For(0, 1_000_001, _ => model.ToggleMach());
+        Assert.True(model.SpeedWindow.IsMach);
+    }
+
+    [Fact]
     public void AnotherKeyLeavesTheSpeedAlone()
     {
         var model = new FlightDeckState { Speed = 250, Mach = 47 };
