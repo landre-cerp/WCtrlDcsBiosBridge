@@ -1,3 +1,4 @@
+using System.Globalization;
 using WCtrlDcsBiosBridge.Services;
 
 namespace WCtrlDcsBiosBridge.Aircrafts.C130J;
@@ -39,6 +40,24 @@ internal sealed class C130J_Panel(FlightDeckState flightDeck)
         ShowLiveExport(null, null);
     });
 
+    private const uint FpaPosition = 3;
+    private uint _referenceSelector;
+    private string _referenceDisplay = string.Empty;
+
+    /// <summary>The position of the pilot's reference selector: HP, RAD ALT, IAS, FPA, MINS.</summary>
+    public void SetReferenceSelector(uint position) => Update(() => _referenceSelector = position);
+
+    /// <summary>What the pilot's reference panel shows, such as "  188" or " -6.8".</summary>
+    public void SetReferenceDisplay(string text) => Update(() => _referenceDisplay = text);
+
+    // Only an angle has a decimal point: without one, the display has not followed the selector yet.
+    private int? SelectedAngle() =>
+        _referenceSelector == FpaPosition
+        && _referenceDisplay.Contains('.')
+        && decimal.TryParse(_referenceDisplay, NumberStyles.Number, CultureInfo.InvariantCulture, out var degrees)
+            ? (int)(degrees * 10)
+            : null;
+
     private void ShowLiveExport(PanelData? selected, int? feetPerMinute)
     {
         _selected = selected;
@@ -52,6 +71,8 @@ internal sealed class C130J_Panel(FlightDeckState flightDeck)
         lock (_lock)
         {
             change();
+
+            flightDeck.FlightPathAngle = SelectedAngle();
 
             var speed = _selected is null ? _speed : _selected.Speed;
             flightDeck.Speed = speed;

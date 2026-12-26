@@ -107,6 +107,8 @@ internal sealed class C130J_Listener : AircraftListener
         RegisterUInt("HDG_DEG_MAG", _panel.SetHeading);
         RegisterUInt("ALT_MSL_FT", _panel.SetAltitude);
         RegisterUInt("TIME_MODEL_LOW", _panel.SetGameTime);
+        RegisterUInt("PLT_REF_MODE_SELECT", _panel.SetReferenceSelector);
+        RegisterStr("PLT_REF_MODE_DISPLAY", _panel.SetReferenceDisplay);
         RegisterUInt("PLT_AP_MODE_HDG_L", v => FlightDeck.HeadingHold = v != 0);
         RegisterUInt("PLT_AP_MODE_ALT_L", v => FlightDeck.AltitudeHold = v != 0);
     }

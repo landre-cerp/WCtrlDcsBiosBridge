@@ -108,6 +108,24 @@ public class C130JPanelTests
     }
 
     [Theory]
+    [InlineData(3u, " -6.8", -68)]
+    [InlineData(3u, "  2.5", 25)]
+    [InlineData(3u, "  0.0", 0)]
+    [InlineData(3u, "  188", null)] // the display has not followed the selector yet
+    [InlineData(3u, "", null)]
+    [InlineData(2u, "  188", null)]
+    [InlineData(2u, " -6.8", null)]
+    public void ReadsTheAngleWhileTheSelectorIsOnFpa(uint selector, string display, int? tenths)
+    {
+        var (deck, panel) = InFlight();
+
+        panel.SetReferenceSelector(selector);
+        panel.SetReferenceDisplay(display);
+
+        Assert.Equal(tenths, deck.FlightPathAngle);
+    }
+
+    [Theory]
     [InlineData("Ap1", "PLT_MODE_ANNUNCIATOR_AP_ON")]
     [InlineData("AThr", "PLT_AP_MODE_AT_L")]
     [InlineData("Appr", "PLT_AP_MODE_APPR_L")]

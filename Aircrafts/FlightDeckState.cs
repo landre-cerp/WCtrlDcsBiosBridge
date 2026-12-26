@@ -148,6 +148,13 @@ internal class FlightDeckState
     public int? Heading { get; set; }
     public int? Altitude { get; set; }
     public int? VerticalSpeed { get; set; }
+
+    /// <summary>
+    /// Selected flight path angle in tenths of a degree (-68 for -6.8). The PAP3 shows it instead
+    /// of the vertical speed. The FCU does not: its driver has no decimal point for it.
+    /// </summary>
+    public int? FlightPathAngle { get; set; }
+
     public int? PltCourse { get; set; }
     public int? CplCourse { get; set; }
 
