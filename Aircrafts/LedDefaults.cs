@@ -427,6 +427,14 @@ public static class LedDefaults
                 [FlightDeckSignal.RadioAm] = "RIO_VUHF_FM_AM",
                 [FlightDeckSignal.RadioSquelch] = "squelch of the radio shown",
             },
+            ComputedPanelLeds = new Dictionary<(LedDeviceFamily, string), string>
+            {
+                [(LedDeviceFamily.Pap3, "CmdA")] = "PLT_AUTOPLT_ENGAGE",
+                [(LedDeviceFamily.Pap3, "AltHold")] = "PLT_AUTOPLT_ALT",
+                [(LedDeviceFamily.Pap3, "HdgSel")] = "PLT_AUTOPLT_HDG, PLT_AUTOPLT_ENGAGE",
+                [(LedDeviceFamily.Pap3, "Lnav")] = "PLT_AUTOPLT_HDG, PLT_AUTOPLT_ENGAGE, PLT_VDI_LIGHT_APREF",
+                [(LedDeviceFamily.FcuEfis, "Ap1")] = "PLT_AUTOPLT_ENGAGE",
+            },
         },
     };
 

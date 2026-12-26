@@ -75,7 +75,43 @@ internal partial class F14_Listener : AircraftListener
         RegisterUInt("PLT_CLOCK_TM", (ctrl, v) => { _timerTm = ((int)(v * 60 / (ctrl.MaxValue + 1))).ToString("D2"); UpdateChrono(); });
         RegisterUInt("PLT_CLOCK_TS", (ctrl, v) => { _timerTs = ((int)(v * 60 / (ctrl.MaxValue + 1))).ToString("D2"); UpdateChrono(); });
 
+        RegisterActualValues(altitude: false);
+        RegisterUInt("PLT_VSI_NEEDLE", (ctrl, v) => FlightDeck.VerticalSpeed = F14_Gauges.ToFeetPerMinute(v, ctrl.MaxValue));
+        RegisterAltimeter();
+        // HSD_MAN_CRS and HSD_TACAN_CRS stay empty in the simulator. The knob's position is the course.
+        RegisterUInt("PLT_HSD_KNOB_CRS", (ctrl, v) => FlightDeck.PltCourse = F14_Gauges.ToCourse(v, ctrl.MaxValue));
+
+        var autopilot = new F14_Autopilot(FlightDeck);
+        RegisterUInt("PLT_AUTOPLT_ENGAGE", autopilot.SetEngage);
+        RegisterUInt("PLT_AUTOPLT_ALT", autopilot.SetAltitude);
+        RegisterUInt("PLT_AUTOPLT_HDG", autopilot.SetHeading);
+        RegisterUInt("PLT_VDI_LIGHT_APREF", autopilot.SetReferenceLight);
+
         RegisterRadioPanel();
+    }
+
+    private void RegisterAltimeter()
+    {
+        double tenThousandsDrum = 0, thousandsDrum = 0, pointer = 0;
+        void Watch(string control, Action<double> update) => RegisterUInt(control, (ctrl, v) =>
+        {
+            update((double)v / ctrl.MaxValue);
+            FlightDeck.Altitude = F14_Gauges.ToFeet(tenThousandsDrum, thousandsDrum, pointer);
+        });
+        Watch("PLT_ALT_METER_10000", v => tenThousandsDrum = v);
+        Watch("PLT_ALT_METER_1000", v => thousandsDrum = v);
+        Watch("PLT_ALT_METER_100", v => pointer = v);
+
+        var pressureDrums = new double[4];
+        for (var i = 0; i < pressureDrums.Length; i++)
+        {
+            var drum = i;
+            RegisterUInt($"PLT_ALT_METER_SMALL_{drum + 1}", (ctrl, v) =>
+            {
+                pressureDrums[drum] = (double)v / ctrl.MaxValue;
+                FlightDeck.BaroPressure = F14_Gauges.ToPressure(pressureDrums);
+            });
+        }
     }
 
     // The RMP32 radio panel. It listens to the radios on its own: the CDU radio page's handlers
