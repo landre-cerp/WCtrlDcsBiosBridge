@@ -28,7 +28,7 @@ internal partial class A10C_Listener : AircraftListener
     private Timer? _rmpTimer;
     private PacedCommandQueue? _rmpButtons;
 
-    private int[] pressureDigits = new int[4];
+    private readonly double[] _pressureDrums = new double[4];
 
     private bool _clockShowsEt;
     private string _clockHh = "00";
@@ -171,8 +171,8 @@ internal partial class A10C_Listener : AircraftListener
             int digitIndex = i;
             RegisterUInt(pressureNames[i], (ctrl, v) =>
             {
-                pressureDigits[digitIndex] = ConvertDrumPositionToDigit(v, ctrl.MaxValue);
-                FlightDeck.BaroPressure = CombineBaroPressure();
+                _pressureDrums[digitIndex] = (double)v / ctrl.MaxValue;
+                FlightDeck.BaroPressure = DrumAltimeter.ToPressure(_pressureDrums);
             });
         }
 
@@ -298,33 +298,6 @@ internal partial class A10C_Listener : AircraftListener
         }
     }
 
-    private int CombineBaroPressure()
-    {
-        // Combine the four digits into inHg format (e.g., 3000 for 30.00 inHg)
-        // The FCU expects values >= 2000 for inHg mode (representing 20.00-32.00)
-        return pressureDigits[3] * 1000 +
-               pressureDigits[2] * 100 +
-               pressureDigits[1] * 10 +
-               pressureDigits[0];
-    }
-
-    private int ConvertDrumPositionToDigit(uint position, int maxValue)
-    {
-        // A-10C altimeter uses rotating drum displays
-        // Each drum rotates through digits 0-9 as the value changes
-        // The position value (0-maxValue) represents the angular position of the drum
-        // We need to map this to which digit (0-9) is currently visible
-        
-        // Calculate percentage of full rotation (0.0 to 1.0)
-        double rotationPercentage = (double)position / maxValue;
-        
-        // Each digit occupies 10% of the rotation (0-9 = 10 digits)
-        // Use rounding to get the closest digit
-        int digit = (int)Math.Round(rotationPercentage * 10) % 10;
-        
-        return digit;
-    }
-    
     private int ConvertVviToVerticalSpeed(int rawValue)
     {
         // Variometer linear segments based on DCS LUA definition:
