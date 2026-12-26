@@ -122,6 +122,21 @@ The ROLL modes only light while PITCH is away from A/P OFF. The LEDs show where 
 what the aircraft does: they stay lit while the pilot overrides the autopilot. The heading shown is the aircraft's own:
 DCS-BIOS has no selected one.
 
+## The F-14B's autopilot
+
+The same goes for the F-14B(U).
+
+| Autopilot panel | PAP3 | FCU |
+|---|---|---|
+| ENGAGE | CMD A | AP1 |
+| ALT | ALT HOLD | the dot beside the altitude |
+| HDG | HDG SEL | the dot beside the heading |
+| GT, once engaged | LNAV | — |
+
+ALT lights as soon as its switch is on, even before the nosewheel steering button engages the mode.
+HDG and GT only light while ENGAGE is on, and GT once the VDI's A/P REF light goes out. The heading
+shown is the aircraft's own: the autopilot holds it, and does not follow the HSD's heading bug.
+
 ## The file
 
 Bindings live in `ledmappings.json`, next to the executable, apart from `useroptions.json` so
