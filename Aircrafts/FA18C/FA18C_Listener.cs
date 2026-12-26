@@ -1,5 +1,6 @@
 ﻿using DCS_BIOS;
 using DCS_BIOS.EventArgs;
+using WCtrlDcsBiosBridge.Devices.Frontpanels;
 using WwDevicesDotNet;
 
 namespace WCtrlDcsBiosBridge.Aircrafts;
@@ -59,8 +60,44 @@ internal partial class FA18C_Listener : AircraftListener
     {
         // Gear and flap lights are declared in LedDefaults.
 
+        RegisterActualValues(speed: false, altitude: false);
+
+        RegisterUInt("STBY_ASI_AIRSPEED", (ctrl, v) => FlightDeck.Speed = FA18C_Gauges.ToKnots(v, ctrl.MaxValue));
+        RegisterUInt("VSI", (ctrl, v) => FlightDeck.VerticalSpeed = FA18C_Gauges.ToFeetPerMinute(v, ctrl.MaxValue));
+        RegisterAltimeter();
+
+        RegisterStr("HUD_ATC_NWS_ENGAGED", cue =>
+        {
+            var on = FA18C_Gauges.IsAutothrottleOn(cue);
+            FlightDeck.SetDefaultLed(LedDeviceFamily.Pap3, "AtArm", on);
+            FlightDeck.SetDefaultLed(LedDeviceFamily.FcuEfis, "AThr", on);
+        });
+
         RegisterIfeiFrontPanelControls();
         RegisterRadioPanel();
+    }
+
+    private void RegisterAltimeter()
+    {
+        double tenThousandsDrum = 0, thousandsDrum = 0, pointer = 0;
+        void WatchAltitude(string control, Action<double> update) => RegisterUInt(control, (ctrl, v) =>
+        {
+            update((double)v / ctrl.MaxValue);
+            FlightDeck.Altitude = FA18C_Gauges.ToFeet(tenThousandsDrum, thousandsDrum, pointer);
+        });
+        WatchAltitude("STBY_ALT_10000_FT_CNT", v => tenThousandsDrum = v);
+        WatchAltitude("STBY_ALT_1000_FT_CNT", v => thousandsDrum = v);
+        WatchAltitude("STBY_ALT_100_FT_PTR", v => pointer = v);
+
+        double hundredthsDrum = 0, tenthsDrum = 0, inchesDrum = 0;
+        void WatchPressure(string control, Action<double> update) => RegisterUInt(control, (ctrl, v) =>
+        {
+            update((double)v / ctrl.MaxValue);
+            FlightDeck.BaroPressure = FA18C_Gauges.ToPressure(hundredthsDrum, tenthsDrum, inchesDrum);
+        });
+        WatchPressure("STBY_PRESS_SET_0", v => hundredthsDrum = v);
+        WatchPressure("STBY_PRESS_SET_1", v => tenthsDrum = v);
+        WatchPressure("STBY_PRESS_SET_2", v => inchesDrum = v);
     }
 
     private void RegisterRadioPanel()
