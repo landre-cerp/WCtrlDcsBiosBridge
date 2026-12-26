@@ -137,6 +137,13 @@ ALT lights as soon as its switch is on, even before the nosewheel steering butto
 HDG and GT only light while ENGAGE is on, and GT once the VDI's A/P REF light goes out. The heading
 shown is the aircraft's own: the autopilot holds it, and does not follow the HSD's heading bug.
 
+## The F/A-18C's autothrottle
+
+A/T ARM on the PAP3 and A/THR on the FCU light while the HUD shows ATC. The autopilot modes stay dark:
+DCS-BIOS only shows them through the UFC's option cues, while its A/P page is open. The heading shown
+is the aircraft's own, and the airspeed, altitude and pressure setting are the standby instruments'.
+The altitude can differ from the HUD's by about 100 ft: DCS-BIOS does not export that one.
+
 ## The file
 
 Bindings live in `ledmappings.json`, next to the executable, apart from `useroptions.json` so

@@ -246,6 +246,11 @@ public static class LedDefaults
         // F/A-18C
         [20] = new AircraftLedDefaults
         {
+            ComputedPanelLeds = new Dictionary<(LedDeviceFamily, string), string>
+            {
+                [(LedDeviceFamily.Pap3, "AtArm")] = "HUD_ATC_NWS_ENGAGED",
+                [(LedDeviceFamily.FcuEfis, "AThr")] = "HUD_ATC_NWS_ENGAGED",
+            },
             Signals = new[]
             {
                 new SignalDefault(FlightDeckSignal.GearLeftDown, "FLP_LG_LEFT_GEAR_LT"),
