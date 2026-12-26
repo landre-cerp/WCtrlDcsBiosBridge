@@ -37,4 +37,21 @@ public class FcuEfisRendererTests
         Assert.Equal(altitude, adapter.Last.AltitudeManaged);
         Assert.False(adapter.Last.SpeedManaged);
     }
+
+    [Fact]
+    public void SpdMachSwitchesTheSpeedToMachAndBack()
+    {
+        var adapter = new FakeAdapter();
+        var renderer = new FcuEfisRenderer(new[] { adapter }, manageLighting: false);
+        var model = new FlightDeckState { Speed = 250, Mach = 47 };
+        renderer.OnAttach(model);
+
+        renderer.OnControl("FcuSpdMach");
+        renderer.RenderDisplay(model);
+        Assert.Equal((47, true), (adapter.Last!.Speed, adapter.Last.SpeedIsMach));
+
+        renderer.OnControl("FcuSpdMach");
+        renderer.RenderDisplay(model);
+        Assert.Equal((250, false), (adapter.Last.Speed, adapter.Last.SpeedIsMach));
+    }
 }

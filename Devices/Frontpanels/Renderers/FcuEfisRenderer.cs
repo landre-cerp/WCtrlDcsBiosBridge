@@ -21,11 +21,37 @@ internal class FcuEfisRenderer : FrontpanelRenderer
     {
     }
 
+    private FlightDeckState? _model;
+
+    public override void OnAttach(FlightDeckState model)
+    {
+        _model = model;
+        foreach (var adapter in adapters)
+        {
+            if (adapter is FcuEfisAdapter panel) panel.ControlActivated += OnControl;
+        }
+    }
+
+    public override void OnDetach()
+    {
+        foreach (var adapter in adapters)
+        {
+            if (adapter is FcuEfisAdapter panel) panel.ControlActivated -= OnControl;
+        }
+        _model = null;
+    }
+
+    // SPD/MACH is the only key used, and only for the display.
+    internal void OnControl(string controlId)
+    {
+        if (controlId == nameof(Control.FcuSpdMach)) _model?.ToggleMach();
+    }
+
     public override void RenderDisplay(FlightDeckState model)
     {
         ApplyBrightness(model);
 
-        _state.Speed = model.Speed;
+        (_state.Speed, _state.SpeedIsMach) = model.SpeedWindow;
         _state.Heading = model.Heading;
         _state.Altitude = model.Altitude;
         _state.VerticalSpeed = model.VerticalSpeed;

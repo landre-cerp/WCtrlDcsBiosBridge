@@ -122,7 +122,24 @@ internal class FlightDeckState
     /// </summary>
     public RadioPanelState? RadioPanel { get; set; }
 
+    /// <summary>Airspeed in knots.</summary>
     public int? Speed { get; set; }
+
+    /// <summary>Mach number in hundredths (82 for 0.82).</summary>
+    public int? Mach { get; set; }
+
+    private volatile bool _showMach;
+
+    /// <summary>
+    /// Changes the speed windows over between knots and Mach, on every panel at once. Only the
+    /// display changes: nothing is sent to the aircraft.
+    /// </summary>
+    public void ToggleMach() => _showMach = !_showMach;
+
+    /// <summary>What a speed window shows. Knots when the aircraft provides no Mach number.</summary>
+    public (int? Value, bool IsMach) SpeedWindow =>
+        _showMach && Mach is int mach ? (mach, true) : (Speed, false);
+
     public int? Heading { get; set; }
     public int? Altitude { get; set; }
     public int? VerticalSpeed { get; set; }

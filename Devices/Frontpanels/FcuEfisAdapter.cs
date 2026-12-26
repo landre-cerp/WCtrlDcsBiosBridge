@@ -20,7 +20,14 @@ public class FcuEfisAdapter : IFrontpanelAdapter
     {
         _device = device ?? throw new ArgumentNullException(nameof(device));
         DisplayName = displayName ?? throw new ArgumentNullException(nameof(displayName));
+        _device.ControlActivated += (_, e) => ControlActivated?.Invoke(e.ControlId);
     }
+
+    /// <summary>
+    /// Raised on the device's input thread when a control is used, with its name as it appears in
+    /// <c>WwDevicesDotNet.Winctrl.FcuAndEfis.Control</c>.
+    /// </summary>
+    public event Action<string>? ControlActivated;
 
     public void Reset()
     {
