@@ -437,6 +437,119 @@ local function read_cni(model_time, radios)
 end
 
 -- ---------------------------------------------------------------------------
+-- C-130J selected values
+--
+-- The PFD shows every value the crew selects: reference airspeed, altitude and heading, the
+-- course and the altimeter setting. DCS-BIOS only carries the one reference its panel displays.
+--
+-- Element names are GUIDs, so values are found by their place and their width: once past the
+-- altimeter setting, the only plain numbers outside a container are the selected altitude, drawn
+-- "%5.f", and the reference airspeed, drawn "%3.f". Any display can show a PFD. The references
+-- are common to both sides; the altimeter setting and the course are not, so when the pilot's
+-- displays show no PFD those two come from the pilot's HUD.
+-- ---------------------------------------------------------------------------
+
+local PILOT_DISPLAYS   = { 0, 1 }
+local COPILOT_DISPLAYS = { 2, 3 }
+local PILOT_HUD        = 14
+local PANEL_INTERVAL   = 0.2
+
+local panel_value = nil
+local panel_next  = 0
+
+local function trim(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end
+
+--- "29.92" gives 2992 and "1013" gives 1013.
+local function read_baro(text)
+    return tonumber((trim(text):gsub("%.", "")))
+end
+
+local function read_pfd_course(children)
+    for i, child in ipairs(children) do
+        if child.v == "DIST" and children[i + 1] and children[i + 2] then
+            -- An INAV without an active leg shows a dummy 360 beside a crossed-out distance.
+            local dummy = children[i + 1].v:find("X") and children[1].v:find("INAV")
+            return not dummy and tonumber(children[i + 2].v) or nil
+        end
+    end
+end
+
+--- The heading readout: actual, reference (blank for magnetic), selected.
+local function read_pfd_heading(children)
+    if #children == 3 and children[1].v:match("^%d%d%d$") and children[3].v:match("^%d%d%d$") then
+        return tonumber(children[3].v)
+    end
+end
+
+--- What this display's PFD has selected, or nil when it is showing something else.
+local function read_pfd(id)
+    local ok, nodes = pcall(parse_indication_tree, id)
+    if not ok or not nodes then return nil end
+
+    local out, course, baro_at = nil, nil, nil
+    for i, node in ipairs(nodes) do
+        if node.c then
+            course = course or read_pfd_course(node.c)
+            if out then out.hdg = out.hdg or read_pfd_heading(node.c) end
+        elseif not out then
+            local unit = trim(node.v)
+            if (unit == "IN HG" or unit == "MB") and nodes[i + 1] then
+                baro_at = i + 1
+                out = { baro = read_baro(nodes[baro_at].v) }
+            end
+        elseif i == baro_at then
+            -- Already read: " 1013" is as wide as an altitude.
+        elseif #node.v == 5 and node.v:match("^ *%d+$") then
+            out.alt = out.alt or tonumber(node.v)
+        elseif #node.v == 3 and node.v:match("^ *%d+$") then
+            out.spd = out.spd or tonumber(node.v)
+        end
+    end
+
+    if out then out.crs = course end
+    return out
+end
+
+local function first_pfd(ids)
+    for _, id in ipairs(ids) do
+        local pfd = read_pfd(id)
+        if pfd then return pfd end
+    end
+end
+
+--- The pilot's altimeter setting and course off the HUD, nil when it is dark.
+local function read_hud()
+    local ok, nodes = pcall(parse_indication_tree, PILOT_HUD)
+    if not ok or not nodes or not find_named(nodes, "pilot_glass") then return nil, nil end
+
+    local baro, course
+    for _, node in ipairs(nodes) do
+        if node.v:match("^%d%d%.%d%d$") or node.v:match("^1%d%d%d$") or node.v:match("^[89]%d%d$") then
+            baro = read_baro(node.v)
+        end
+        course = course or tonumber(node.v:match("^CRS (%d%d%d)$"))
+    end
+
+    -- The same dummy 360 as on the PFD, given away here by the missing deviation scale.
+    if course == 360 and not find_named(nodes, "LDI_localizer_scale") then course = nil end
+    return baro, course
+end
+
+local function read_panel(model_time)
+    if model_time < panel_next then return panel_value end
+    panel_next = model_time + PANEL_INTERVAL
+
+    panel_value = first_pfd(PILOT_DISPLAYS)
+    if not panel_value then
+        panel_value = first_pfd(COPILOT_DISPLAYS)
+        if panel_value then panel_value.baro, panel_value.crs = read_hud() end
+        -- An empty table would be encoded as a list.
+        if panel_value and next(panel_value) == nil then panel_value = nil end
+    end
+    return panel_value
+end
+
+-- ---------------------------------------------------------------------------
 
 local next_send = 0
 
@@ -488,6 +601,10 @@ function M.update()
         -- pages are scraped here rather than read from the DCS-BIOS stream.
         if data.aircraft == CNI_AIRCRAFT then
             data.cni = read_cni(model_time, read_radios())
+            data.panel = read_panel(model_time)
+
+            local climb = safe_call(LoGetVerticalVelocity)
+            if climb then data.vs_fpm = round(climb * 196.85 / 50) * 50 end
         end
 
         if udp then
@@ -532,6 +649,7 @@ function M.stop()
     cni_state = { {}, {} }
     radio_ids = nil
     soln_value, soln_next = nil, 0
+    panel_value, panel_next = nil, 0
 end
 
 -- Chain onto any previously installed export hooks (e.g. DCS-BIOS)

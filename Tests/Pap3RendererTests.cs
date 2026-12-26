@@ -43,6 +43,23 @@ public class Pap3RendererTests
         Assert.Equal(new[] { "250" }, _adapter.Speeds);
     }
 
+    [Theory]
+    [InlineData(-68, " 68 ", false)]
+    [InlineData(5, " 05 ", true)]
+    [InlineData(105, "105 ", true)]
+    public void AFlightPathAngleReplacesTheVerticalSpeed(int tenths, string digits, bool positive)
+    {
+        var model = new FlightDeckState { VerticalSpeed = -1200, FlightPathAngle = tenths };
+        _renderer.RenderDisplay(model);
+        Assert.Equal((digits, positive, true),
+            (_adapter.Last!.VerticalSpeedDisplay, _adapter.Last.VerticalSpeedPositive, _adapter.Last.VsIsFpa));
+
+        model.FlightPathAngle = null;
+        _renderer.RenderDisplay(model);
+        Assert.Equal(("1200", false, false),
+            (_adapter.Last.VerticalSpeedDisplay, _adapter.Last.VerticalSpeedPositive, _adapter.Last.VsIsFpa));
+    }
+
     [Fact]
     public void EachWindowTriggersAFrameWhenItChanges()
     {

@@ -41,7 +41,7 @@ Load the C-130J in DCS and the CNI-MU appears on the CDU.
 
 ## What the C-130J shows
 
-**The display is the CNI-MU, and nothing else.** DCS-BIOS does not export the CNI's screen, so
+**The CDU shows the CNI-MU, and nothing else.** DCS-BIOS does not export the CNI's screen, so
 the export script draws it; the augmented crew's display is not carried at all.
 
 Pages are recognised by the title they draw, so the CDU follows whatever the CNI is showing. A
@@ -49,9 +49,33 @@ page the app does not recognise leaves the screen as it was rather than drawing 
 wrong layout.
 
 The **lamps** come from DCS-BIOS: out of the box, the gear lights on the AGP32, the master
-caution and EXEC on the CDU, and the PAP3 legends. Every lamp the module declares — MSG,
+caution and EXEC on the CDU, and the PAP3 and FCU legends. Every lamp the module declares — MSG,
 FAIL, DSPY and OFSET on each CNI, the mode annunciators, and the rest of the 126 — is offered
 in **LED mapping**, to bind to whichever LED you like.
+
+## The PAP3 and FCU displays
+
+The windows show what the crew has **selected**, read off the PFD by the export script:
+
+| Window | Shows |
+|---|---|
+| Speed | Reference airspeed. C/O or SPD/MACH shows it as a Mach number |
+| Heading | Selected heading |
+| Altitude | Selected altitude |
+| V/S | The aircraft's actual vertical speed, to 50 ft/min. On the PAP3, the selected angle while the pilot's reference selector is on FPA |
+| Left course (PAP3) | The pilot's course, blank while the INAV has no active leg |
+| EFIS altimeter setting | The pilot's, in inches or hectopascals as set in the cockpit |
+
+Any head-down display may carry the PFD. If only the copilot's side shows one, the course and
+the altimeter setting come from the pilot's HUD. The right course window stays blank.
+
+**Without the live data export**, with an export script older than the app, or with no PFD lit,
+the windows show the aircraft's own speed, heading and altitude from DCS-BIOS instead. The course
+and the altimeter setting then stay blank, and so does V/S unless the export sends it. An older script keeps drawing the CNI-MU: reinstall it to get the selected values.
+
+On the FCU, AP1 follows the AP ON annunciator (`PLT_MODE_ANNUNCIATOR_AP_ON`), A/THR the A/T mode
+(`PLT_AP_MODE_AT_L`) and APPR the APPR mode (`PLT_AP_MODE_APPR_L`). The heading and altitude dots
+light with the HDG and ALT modes.
 
 ## PAP3 lamps
 
@@ -76,6 +100,7 @@ the box. Any of them can be rebound in LED mapping, where the row shows its defa
 | FD (L) | HUD visual mode | `PLT_HUD_VIS_ON` |
 | FD (R) | HUD uncage | `PLT_HUD_UNCG_ON` |
 
+LVL CHG stays lit beside ALT HOLD once the altitude is captured, as SEL does in the cockpit.
 N1 and VNAV stay dark. The layout is the one Furlow shared on the ED forum.
 
 ## The EXEC lamp

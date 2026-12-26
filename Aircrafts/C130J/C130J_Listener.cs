@@ -8,7 +8,8 @@ namespace WCtrlDcsBiosBridge.Aircrafts.C130J;
 /// DCS-BIOS carries the aircraft but not its CNI-MU — the module declares every switch and
 /// lamp and not one line of the display. What is shown here therefore comes from the
 /// wctrl-export.lua UDP feed, which scrapes the pilot's and the copilot's CNI, and the CNI is
-/// the only page this listener offers.
+/// the only page this listener offers. The same feed carries the values selected on the PFD, for
+/// the autopilot panels.
 ///
 /// One listener drives one CDU and answers to one seat, named at construction and fixed for the
 /// life of the listener: the copilot's CNI reaches a panel only when a second CDU has been given
@@ -35,6 +36,8 @@ internal sealed class C130J_Listener : AircraftListener
     /// own, so this is the only thing keeping the other seat's off the panel.
     /// </summary>
     private readonly string _seat;
+
+    private readonly C130J_Panel _panel;
 
     private SimExportReceiver? _exportReceiver;
 
@@ -70,6 +73,7 @@ internal sealed class C130J_Listener : AircraftListener
         : base(AircraftRegistry.C130J, options)
     {
         _seat = pilot ? "pilot" : "copilot";
+        _panel = new C130J_Panel(FlightDeck);
 
         try
         {
@@ -96,12 +100,24 @@ internal sealed class C130J_Listener : AircraftListener
 
     protected override void RegisterCduControls() => RenderPlaceholder();
 
-    // The gear lights and the master caution are declared in LedDefaults, which registers them.
-    protected override void RegisterFrontpanelControls() { }
+    // The lamps are declared in LedDefaults, which registers them.
+    protected override void RegisterFrontpanelControls()
+    {
+        RegisterUInt("IAS_US_INT", _panel.SetSpeed);
+        RegisterUInt("HDG_DEG_MAG", _panel.SetHeading);
+        RegisterUInt("ALT_MSL_FT", _panel.SetAltitude);
+        RegisterUInt("TIME_MODEL_LOW", _panel.SetGameTime);
+        RegisterUInt("PLT_REF_MODE_SELECT", _panel.SetReferenceSelector);
+        RegisterStr("PLT_REF_MODE_DISPLAY", _panel.SetReferenceDisplay);
+        RegisterUInt("PLT_AP_MODE_HDG_L", v => FlightDeck.HeadingHold = v != 0);
+        RegisterUInt("PLT_AP_MODE_ALT_L", v => FlightDeck.AltitudeHold = v != 0);
+    }
 
     // Runs on the UDP receiver thread, like the A-10C live export path.
     private void OnLiveExportData(SimExportData data)
     {
+        _panel.SetLiveExport(data.Panel, data.VerticalSpeedFpm);
+
         // The export only sends a page when it changed, plus a heartbeat. A packet without
         // one carries no news, and clearing on it would make the display flicker.
         if (data.Cni is not { } cni) return;

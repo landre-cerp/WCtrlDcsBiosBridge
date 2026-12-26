@@ -44,7 +44,7 @@ internal class Pap3Renderer : FrontpanelRenderer
         if (controlId == nameof(Control.CO)) _model?.ToggleMach();
     }
 
-    private ((int? Value, bool IsMach) Speed, int? Heading, int? Altitude, int? VerticalSpeed, int? PltCourse, int? CplCourse)? _lastSent;
+    private ((int? Value, bool IsMach) Speed, int? Heading, int? Altitude, int? VerticalSpeed, int? FlightPathAngle, int? PltCourse, int? CplCourse)? _lastSent;
 
     public override void Invalidate()
     {
@@ -57,7 +57,7 @@ internal class Pap3Renderer : FrontpanelRenderer
         ApplyBrightness(model);
 
         // A frame is four HID writes, so only one that differs from the last is sent.
-        var frame = (Speed: model.SpeedWindow, model.Heading, model.Altitude, model.VerticalSpeed, model.PltCourse, model.CplCourse);
+        var frame = (Speed: model.SpeedWindow, model.Heading, model.Altitude, model.VerticalSpeed, model.FlightPathAngle, model.PltCourse, model.CplCourse);
         if (_lastSent == frame) return;
 
         _state.Speed = frame.Speed.Value;
@@ -65,6 +65,14 @@ internal class Pap3Renderer : FrontpanelRenderer
         _state.Heading = frame.Heading;
         _state.Altitude = frame.Altitude;
         _state.VerticalSpeed = frame.VerticalSpeed;
+        _state.VsIsFpa = frame.FlightPathAngle is not null;
+        if (frame.FlightPathAngle is int angle)
+        {
+            // The window's decimal point sits after its second digit.
+            var tenths = Math.Abs(angle);
+            _state.VerticalSpeedPositive = angle >= 0;
+            _state.VerticalSpeedDisplay = $"{tenths / 10,2}{tenths % 10} ";
+        }
         _state.PltCourseValue = frame.PltCourse;
         _state.CplCourseValue = frame.CplCourse;
 

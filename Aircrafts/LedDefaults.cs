@@ -405,6 +405,9 @@ public static class LedDefaults
                 new PanelLedDefault(LedDeviceFamily.Pap3, "AtArm",   "PLT_AP_MODE_AT_L"),
                 new PanelLedDefault(LedDeviceFamily.Pap3, "FdL",     "PLT_HUD_VIS_ON"),
                 new PanelLedDefault(LedDeviceFamily.Pap3, "FdR",     "PLT_HUD_UNCG_ON"),
+                new PanelLedDefault(LedDeviceFamily.FcuEfis, "Ap1",  "PLT_MODE_ANNUNCIATOR_AP_ON"),
+                new PanelLedDefault(LedDeviceFamily.FcuEfis, "AThr", "PLT_AP_MODE_AT_L"),
+                new PanelLedDefault(LedDeviceFamily.FcuEfis, "Appr", "PLT_AP_MODE_APPR_L"),
             },
         },
 
