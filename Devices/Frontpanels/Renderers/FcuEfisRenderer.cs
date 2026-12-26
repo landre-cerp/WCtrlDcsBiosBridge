@@ -54,7 +54,9 @@ internal class FcuEfisRenderer : FrontpanelRenderer
         (_state.Speed, _state.SpeedIsMach) = model.SpeedWindow;
         _state.Heading = model.Heading;
         _state.Altitude = model.Altitude;
-        _state.VerticalSpeed = model.VerticalSpeed;
+        var angle = model.FlightPathAngle;
+        _state.VsIsFpa = angle is not null;
+        _state.VerticalSpeed = angle ?? model.VerticalSpeed;
         _state.HeadingManaged = model.HeadingHold;
         _state.AltitudeManaged = model.AltitudeHold;
         _state.LeftBaroPressure = model.BaroPressure;

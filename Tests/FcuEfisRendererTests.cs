@@ -39,6 +39,21 @@ public class FcuEfisRendererTests
     }
 
     [Fact]
+    public void AFlightPathAngleReplacesTheVerticalSpeed()
+    {
+        var adapter = new FakeAdapter();
+        var renderer = new FcuEfisRenderer(new[] { adapter }, manageLighting: false);
+        var model = new FlightDeckState { VerticalSpeed = -1200, FlightPathAngle = -68 };
+
+        renderer.RenderDisplay(model);
+        Assert.Equal((-68, true), (adapter.Last!.VerticalSpeed, adapter.Last.VsIsFpa));
+
+        model.FlightPathAngle = null;
+        renderer.RenderDisplay(model);
+        Assert.Equal((-1200, false), (adapter.Last.VerticalSpeed, adapter.Last.VsIsFpa));
+    }
+
+    [Fact]
     public void SpdMachSwitchesTheSpeedToMachAndBack()
     {
         var adapter = new FakeAdapter();
