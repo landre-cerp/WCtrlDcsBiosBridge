@@ -301,4 +301,19 @@
   <data name="Diag_Devices" xml:space="preserve"><value>Périphériques</value></data>
   <data name="Diag_Devices_Ok" xml:space="preserve"><value>{0}</value></data>
   <data name="Diag_Devices_None" xml:space="preserve"><value>Aucun périphérique détecté. Débranchez et rebranchez le câble USB, puis redémarrez l’application.</value></data>
+
+  <!-- DeviceTestPanel -->
+  <data name="DeviceTest_Run" xml:space="preserve"><value>Tester les appareils</value></data>
+  <data name="DeviceTest_BridgeRunningFormat" xml:space="preserve"><value>Le pont utilise les appareils. Pour les tester, désactivez « {0} » dans l’onglet Configuration, redémarrez l’application et faites le test avant de démarrer le pont.</value></data>
+  <data name="DeviceTest_Header" xml:space="preserve"><value>Test des appareils</value></data>
+  <data name="DeviceTest_Instruction" xml:space="preserve"><value>Tous les voyants et afficheurs doivent être allumés. Appuyez sur une touche de chaque appareil : son nom doit s’afficher ici.</value></data>
+  <data name="DeviceTest_TimedOut" xml:space="preserve"><value>Les appareils ont été éteints après 60 secondes.</value></data>
+  <data name="DeviceTest_LightAgain" xml:space="preserve"><value>Rallumer</value></data>
+  <data name="DeviceTest_Identify" xml:space="preserve"><value>Identifier</value></data>
+  <data name="DeviceTest_Sending" xml:space="preserve"><value>Envoi...</value></data>
+  <data name="DeviceTest_Sent" xml:space="preserve"><value>Commandes envoyées</value></data>
+  <data name="DeviceTest_SendFailedFormat" xml:space="preserve"><value>Échec de l’envoi : {0}</value></data>
+  <data name="DeviceTest_Unplugged" xml:space="preserve"><value>Débranché</value></data>
+  <data name="DeviceTest_NoInput" xml:space="preserve"><value>Aucune touche reçue</value></data>
+  <data name="DeviceTest_InputFormat" xml:space="preserve"><value>Touche reçue : {0}</value></data>
 </root>

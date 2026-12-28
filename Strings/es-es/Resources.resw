@@ -301,4 +301,19 @@
   <data name="Diag_Devices" xml:space="preserve"><value>Dispositivos</value></data>
   <data name="Diag_Devices_Ok" xml:space="preserve"><value>{0}</value></data>
   <data name="Diag_Devices_None" xml:space="preserve"><value>No se detecta ningún dispositivo. Desconecte y vuelva a conectar el cable USB y reinicie la aplicación.</value></data>
+
+  <!-- DeviceTestPanel -->
+  <data name="DeviceTest_Run" xml:space="preserve"><value>Probar dispositivos</value></data>
+  <data name="DeviceTest_BridgeRunningFormat" xml:space="preserve"><value>El puente está usando los dispositivos. Para probarlos, desactive «{0}» en la pestaña Configuración, reinicie la aplicación y haga la prueba antes de iniciar el puente.</value></data>
+  <data name="DeviceTest_Header" xml:space="preserve"><value>Prueba de dispositivos</value></data>
+  <data name="DeviceTest_Instruction" xml:space="preserve"><value>Todas las luces y pantallas deberían estar encendidas. Pulse una tecla de cada dispositivo: su nombre debería aparecer aquí.</value></data>
+  <data name="DeviceTest_TimedOut" xml:space="preserve"><value>Los dispositivos se han apagado tras 60 segundos.</value></data>
+  <data name="DeviceTest_LightAgain" xml:space="preserve"><value>Volver a encender</value></data>
+  <data name="DeviceTest_Identify" xml:space="preserve"><value>Identificar</value></data>
+  <data name="DeviceTest_Sending" xml:space="preserve"><value>Enviando...</value></data>
+  <data name="DeviceTest_Sent" xml:space="preserve"><value>Órdenes enviadas</value></data>
+  <data name="DeviceTest_SendFailedFormat" xml:space="preserve"><value>Error al enviar: {0}</value></data>
+  <data name="DeviceTest_Unplugged" xml:space="preserve"><value>Desconectado</value></data>
+  <data name="DeviceTest_NoInput" xml:space="preserve"><value>Aún no se ha recibido ninguna tecla</value></data>
+  <data name="DeviceTest_InputFormat" xml:space="preserve"><value>Tecla recibida: {0}</value></data>
 </root>

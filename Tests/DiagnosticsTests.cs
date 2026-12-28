@@ -18,7 +18,7 @@ public class DiagnosticsTests
     private static DiagnosticFacts Healthy() => new(
         new BridgeSnapshot(
             new DcsBiosConfig { DcsBiosJsonLocation = Folder + @"\Scripts\DCS-BIOS\doc\json" },
-            BridgeRunning: true, DcsBiosVersion: "0.11.9", AircraftName: "A-10C_2", DeviceNames: ["MCDU"]),
+            BridgeRunning: true, DcsBiosVersion: "0.11.9", AircraftName: "A-10C_2", DeviceNames: ["MCDU"], DeviceTests: []),
         JsonFolderExists: true,
         MetadataJsonPresent: true,
         MissingJsonFiles: [],
@@ -203,9 +203,12 @@ public class DiagnosticsTests
         var report = DiagnosticReport.Build("1.0", "Windows", DateTime.UnixEpoch,
             DiagnosticEvaluator.Evaluate(Healthy()),
             (key, args) => key + " " + string.Join(" ", args),
+            [new DeviceTestResult("MCDU", null, "LineSelectLeft1"), new DeviceTestResult("PAP-3", "gone", null)],
             "2026-01-01 00:00:00.0|ERROR|x at c:/users/Jane Doe/app/log.txt");
 
         Assert.DoesNotContain("Jane", report);
+        Assert.Contains("MCDU: lights sent, last input: LineSelectLeft1", report);
+        Assert.Contains("PAP-3: lights failed (gone), last input: none", report);
         Assert.Contains(@"C:\Users\<user>\Saved Games\DCS", report);
         Assert.Contains("c:/users/<user>/app/log.txt", report);
     }
@@ -221,7 +224,7 @@ public class DiagnosticsTests
         static string Error(string message, int frames) => string.Join("\n",
             Enumerable.Range(1, frames).Select(i => $"   at Frame{i}()").Prepend($"2026-01-01 00:00:00.0|ERROR|{message}"));
 
-        var report = DiagnosticReport.Build("1.0", "Windows", DateTime.UnixEpoch, [], (key, _) => key,
+        var report = DiagnosticReport.Build("1.0", "Windows", DateTime.UnixEpoch, [], (key, _) => key, [],
             Error("first", 60) + "\n" + Error("second", 60));
 
         Assert.Contains("|ERROR|first", report);
@@ -281,7 +284,7 @@ public class DiagnosticsTests
         Dictionary<string, string> Load(string language) =>
             XDocument.Load(Path.Combine(root.FullName, "Strings", language, "Resources.resw"))
                 .Descendants("data")
-                .Where(d => d.Attribute("name")!.Value.StartsWith("Diag"))
+                .Where(d => d.Attribute("name")!.Value.StartsWith("Diag") || d.Attribute("name")!.Value.StartsWith("DeviceTest_"))
                 .ToDictionary(d => d.Attribute("name")!.Value,
                               d => string.Join(",", Regex.Matches(d.Element("value")!.Value, @"\{\d\}")
                                   .Select(m => m.Value).Distinct().Order()));
@@ -289,8 +292,9 @@ public class DiagnosticsTests
         var source = string.Concat(
             File.ReadAllText(Path.Combine(root.FullName, "Services", "Diagnostics", "DiagnosticEvaluator.cs")),
             File.ReadAllText(Path.Combine(root.FullName, "UI", "DiagnosticsPanel.xaml.cs")),
+            File.ReadAllText(Path.Combine(root.FullName, "UI", "DeviceTestPanel.xaml.cs")),
             File.ReadAllText(Path.Combine(root.FullName, "MainWindow.xaml.cs")));
-        var used = Regex.Matches(source, @"""(Diag(?:nostics)?_\w+)""").Select(m => m.Groups[1].Value).ToHashSet();
+        var used = Regex.Matches(source, @"""((?:Diag(?:nostics)?|DeviceTest)_\w+)""").Select(m => m.Groups[1].Value).ToHashSet();
 
         var english = Load("en-us");
         Assert.Equal(used.Order(), english.Keys.Order());

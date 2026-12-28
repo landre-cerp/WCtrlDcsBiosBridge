@@ -69,6 +69,13 @@ public partial class MainWindow : Window, IDisposable, INotifyPropertyChanged
 
     public string AppVersion { get; }
 
+    /// <summary>While true the devices belong to the test, and the bridge must not start.</summary>
+    private bool _deviceTestOpen;
+
+    /// <summary>Auto-start came due during a device test, and is owed once it closes.</summary>
+    private bool _autoStartHeld;
+    private IReadOnlyList<DeviceTestResult> _deviceTests = [];
+
     private string? _dcsBiosVersion;
     private string? _lastDcsBiosName;
     private string? _latestReleaseTag;
@@ -117,6 +124,7 @@ public partial class MainWindow : Window, IDisposable, INotifyPropertyChanged
         ConfigPanelControl.Retranslate();
         LogViewerPanelControl.Retranslate();
         DiagnosticsPanelControl.Retranslate();
+        DeviceTestPanelControl.Retranslate();
         LedMappingPanel.Retranslate();
         OptionsPanel.SetLightingManaged(IsLightingManaged);
 
@@ -171,7 +179,7 @@ public partial class MainWindow : Window, IDisposable, INotifyPropertyChanged
 
             StartDeviceWatcher();
 
-            if (CanStartBridge() && userOptions.AutoStart)
+            if (ShouldAutoStart())
             {
                 Logger.Info("Auto-starting bridge...");
                 await StartBridge();
@@ -191,6 +199,15 @@ public partial class MainWindow : Window, IDisposable, INotifyPropertyChanged
     private bool CanStartBridge()
     {
         return IsConfigValid() && devices.Count > 0 && !IsBridgeLoopActive;
+    }
+
+    private bool ShouldAutoStart()
+    {
+        if (!userOptions.AutoStart || !CanStartBridge()) return false;
+        if (!_deviceTestOpen) return true;
+
+        _autoStartHeld = true;
+        return false;
     }
 
     private void StartDeviceWatcher()
@@ -228,7 +245,7 @@ public partial class MainWindow : Window, IDisposable, INotifyPropertyChanged
             UpdateStartButtonState();
             ShowStatus(Strings.Format("Status_ConnectedFormat", info.DisplayName), false);
 
-            if (CanStartBridge() && userOptions.AutoStart)
+            if (ShouldAutoStart())
             {
                 Logger.Info("Auto-starting bridge after device arrival...");
                 await StartBridge();
@@ -470,7 +487,7 @@ public partial class MainWindow : Window, IDisposable, INotifyPropertyChanged
 
     private async Task StartBridge()
     {
-        if (IsBridgeLoopActive) return;
+        if (IsBridgeLoopActive || _deviceTestOpen) return;
 
         if (!IsConfigValid())
         {
@@ -745,6 +762,7 @@ public partial class MainWindow : Window, IDisposable, INotifyPropertyChanged
         ConfigPanelControl.Retranslate();
         LogViewerPanelControl.Retranslate();
         DiagnosticsPanelControl.Retranslate();
+        DeviceTestPanelControl.Retranslate();
         LedMappingPanel.Retranslate();
     }
 
@@ -795,6 +813,8 @@ public partial class MainWindow : Window, IDisposable, INotifyPropertyChanged
         TroubleshootingHeader.Text = Strings.Get("TroubleshootingHeader");
         ViewLogLink.Text = Strings.Get("ViewLogLink");
         RunDiagnosticsButton.Content = Strings.Get("Diagnostics_Run");
+        TestDevicesButton.Content = Strings.Get("DeviceTest_Run");
+        TestDevicesHint.Text = Strings.Format("DeviceTest_BridgeRunningFormat", Strings.Get("AutoStartOption"));
 
         Trouble1Strong.Text = Strings.Get("Trouble1Strong");
         Trouble1Rest.Text = Strings.Get("Trouble1Rest");
@@ -814,6 +834,10 @@ public partial class MainWindow : Window, IDisposable, INotifyPropertyChanged
 
         try { _deviceWatcher?.Dispose(); _deviceWatcher = null; }
         catch (Exception ex) { Logger.Warn(ex, "Error disposing device watcher during close"); }
+
+        // Before the devices are disposed of, and whether or not the app manages lighting: the
+        // test lit them, so nobody else will turn them off.
+        if (_deviceTestOpen) DeviceTestPanelControl.Abort();
 
         if (bridgeManager != null)
         {
@@ -945,5 +969,37 @@ public partial class MainWindow : Window, IDisposable, INotifyPropertyChanged
         IsBridgeLoopActive,
         _dcsBiosVersion,
         _lastDcsBiosName,
-        devices.Select(d => d.DisplayName).ToList());
+        devices.Select(d => d.DisplayName).ToList(),
+        _deviceTests);
+
+    private async void TestDevicesButton_Click(object sender, RoutedEventArgs e)
+    {
+        // The manager exists from the moment the bridge starts, before its loop is active.
+        var bridgeHasDevices = bridgeManager != null;
+        TestDevicesHint.Visibility = bridgeHasDevices ? Visibility.Visible : Visibility.Collapsed;
+        if (bridgeHasDevices || _deviceTestOpen) return;
+
+        _deviceTestOpen = true;
+        DeviceTestOverlay.Visibility = Visibility.Visible;
+        try
+        {
+            _deviceTests = await DeviceTestPanelControl.ShowAsync(devices.ToList());
+        }
+        catch (Exception ex)
+        {
+            Logger.Error(ex, "Device test failed");
+            ShowStatus(ex.Message, true);
+        }
+        finally
+        {
+            DeviceTestOverlay.Visibility = Visibility.Collapsed;
+            _deviceTestOpen = false;
+        }
+
+        if (_autoStartHeld)
+        {
+            _autoStartHeld = false;
+            if (ShouldAutoStart()) await StartBridge();
+        }
+    }
 }

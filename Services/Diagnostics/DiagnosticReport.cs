@@ -18,6 +18,7 @@ internal static class DiagnosticReport
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     /// <param name="format">Resolves a resource key and its arguments to text.</param>
+    /// <param name="deviceTests">What the last device test found, empty when none was run.</param>
     /// <param name="logErrors">ERROR and FATAL log entries, or empty.</param>
     public static string Build(
         string appVersion,
@@ -25,6 +26,7 @@ internal static class DiagnosticReport
         DateTime time,
         IReadOnlyList<DiagnosticCheck> checks,
         Func<string, object[], string> format,
+        IReadOnlyList<DeviceTestResult> deviceTests,
         string logErrors)
     {
         var report = new StringBuilder();
@@ -36,6 +38,15 @@ internal static class DiagnosticReport
         {
             report.AppendLine(
                 $"[{Label(check.Status)}] {format(check.TitleKey, [])}: {format(check.MessageKey, check.Args)}");
+        }
+
+        report.AppendLine();
+        report.AppendLine(deviceTests.Count == 0 ? "Device test: not run." : "Device test:");
+        foreach (var test in deviceTests)
+        {
+            var sent = test.Error is { } error ? $"failed ({error})" : "sent";
+            var input = test.LastInput ?? "none";
+            report.AppendLine($"  {test.DeviceName}: lights {sent}, last input: {input}");
         }
 
         report.AppendLine();

@@ -20,6 +20,7 @@ public sealed partial class DiagnosticsPanel : UserControl
 
     private Func<BridgeSnapshot>? _snapshot;
     private IReadOnlyList<DiagnosticCheck> _checks = [];
+    private IReadOnlyList<DeviceTestResult> _deviceTests = [];
     private TaskCompletionSource? _tcs;
     private bool _running;
 
@@ -61,7 +62,9 @@ public sealed partial class DiagnosticsPanel : UserControl
         try
         {
             var facts = await DiagnosticCollector.CollectAsync(_snapshot());
-            _checks = DiagnosticEvaluator.Evaluate(facts.WithCurrentBridge(_snapshot()));
+            facts = facts.WithCurrentBridge(_snapshot());
+            _checks = DiagnosticEvaluator.Evaluate(facts);
+            _deviceTests = facts.Bridge.DeviceTests;
             ShowChecks();
         }
         catch (Exception ex)
@@ -149,6 +152,7 @@ public sealed partial class DiagnosticsPanel : UserControl
     private async void CopyButton_Click(object sender, RoutedEventArgs e)
     {
         var checks = _checks;
+        var deviceTests = _deviceTests;
         if (checks.Count == 0) return;
 
         CopyButton.IsEnabled = false;
@@ -165,6 +169,7 @@ public sealed partial class DiagnosticsPanel : UserControl
                 checks,
                 // Always English: whoever helps on the forum has to be able to read it.
                 (key, args) => Strings.FormatIn(LanguagePreference.English, key, args),
+                deviceTests,
                 logErrors));
             Clipboard.SetContent(package);
 
