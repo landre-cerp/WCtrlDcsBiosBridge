@@ -23,9 +23,7 @@ This desktop application bridges DCS World with some of the WinCtrl hardware, en
 ## Requirements
 
 - DCS World
-- DCS-BIOS [v0.11.7](https://github.com/DCS-Skunkworks/dcs-bios/releases/tag/v0.11.7) or later
-  - **F-14B(U):** the CDNU needs [v0.11.8](https://github.com/DCS-Skunkworks/dcs-bios/releases/tag/v0.11.8) or later
-  - **C-130J:** the EXEC lamp needs [v0.11.9](https://github.com/DCS-Skunkworks/dcs-bios/releases/tag/v0.11.9) or later
+- DCS-BIOS [v0.11.9](https://github.com/DCS-Skunkworks/dcs-bios/releases/tag/v0.11.9) or later
 
 At least one of these devices.
 - Winctrl CDU hardware (MCDU / PFP3N / PFP7 / PFP4)
@@ -119,7 +117,6 @@ Report issues [here](https://github.com/landre-cerp/WctrlDcsBiosBridge/issues), 
 ## Known Limitations
 
 - **Cursor behavior:** May appear erratic during waypoint entry (reflects DCS-BIOS data)
-- **CH-47F support:** Requires DCS-BIOS v0.11.7 or later
 - **Brightness sync:** May not perfectly match aircraft state
 
 ## Development
