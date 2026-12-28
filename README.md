@@ -37,44 +37,12 @@ At least one of these devices.
 
 ## Supported Aircraft
 
-Each aircraft has its own page describing the supported devices, CDU display, LEDs,
-brightness, and any front-panel output. Click an aircraft for details.
+[A-10C](https://github.com/landre-cerp/WCtrlDcsBiosBridge/wiki/A-10C) | [AH-64D](https://github.com/landre-cerp/WCtrlDcsBiosBridge/wiki/AH-64D) | [C-130J](https://github.com/landre-cerp/WCtrlDcsBiosBridge/wiki/C-130J) | [CH-47F](https://github.com/landre-cerp/WCtrlDcsBiosBridge/wiki/CH-47F) | [F-14B](https://github.com/landre-cerp/WCtrlDcsBiosBridge/wiki/F-14B) | [F-14B(U)](https://github.com/landre-cerp/WCtrlDcsBiosBridge/wiki/F-14BU) | [F-15E](https://github.com/landre-cerp/WCtrlDcsBiosBridge/wiki/F-15E) | [F-16C](https://github.com/landre-cerp/WCtrlDcsBiosBridge/wiki/F-16C) | [F/A-18C](https://github.com/landre-cerp/WCtrlDcsBiosBridge/wiki/FA-18C) | [M-2000C](https://github.com/landre-cerp/WCtrlDcsBiosBridge/wiki/M-2000C) | [OH-58D](https://github.com/landre-cerp/WCtrlDcsBiosBridge/wiki/OH-58D) | [UH-1H](https://github.com/landre-cerp/WCtrlDcsBiosBridge/wiki/UH-1H)
 
-[A-10C](https://github.com/landre-cerp/WCtrlDcsBiosBridge/wiki/A-10C) | [AH-64D](https://github.com/landre-cerp/WCtrlDcsBiosBridge/wiki/AH-64D) | [F/A-18C](https://github.com/landre-cerp/WCtrlDcsBiosBridge/wiki/FA-18C) | [CH-47F](https://github.com/landre-cerp/WCtrlDcsBiosBridge/wiki/CH-47F) | [OH-58D](https://github.com/landre-cerp/WCtrlDcsBiosBridge/wiki/OH-58D) | [F-14B](https://github.com/landre-cerp/WCtrlDcsBiosBridge/wiki/F-14B) | [F-15E](https://github.com/landre-cerp/WCtrlDcsBiosBridge/wiki/F-15E) | [F-16C](https://github.com/landre-cerp/WCtrlDcsBiosBridge/wiki/F-16C) | [M-2000C](https://github.com/landre-cerp/WCtrlDcsBiosBridge/wiki/M-2000C) | [UH-1H](https://github.com/landre-cerp/WCtrlDcsBiosBridge/wiki/UH-1H)
-
-Also supported: the **F-14B(U)** ([setup](docs/F-14BU-Setup.md)), which is the F-14B plus the
-CDNU — same RIO, radio and front-panel output, with the CDNU on top, and DCS-BIOS v0.11.8
-or later needed. And the **C-130J** ([setup](docs/C-130J-Setup.md)), whose CNI-MU display
-is the one thing DCS-BIOS does not carry, so it comes from the live data export.
+Each aircraft's wiki page describes its CDU pages, front panels and LEDs. The [wiki home page](https://github.com/landre-cerp/WCtrlDcsBiosBridge/wiki) compares
+them in one table. You can also bind the LEDs yourself: see [LED mapping](docs/LED-Mapping.md).
 
 Contributions: Smreki F15E , Mustang038 M200C, F16C Poussedebamboo, F18 Iefi pages Martin Javorek
-
-**Front panels** (FCU/EFIS, PAP3, AGP32, RMP32) render whatever the active aircraft publishes.
-The **A-10C** drives the full set (flight data, gear LEDs, and the chrono/UTC/ET clock on the AGP32).
-C/O on the PAP3, or SPD/MACH on the FCU, changes the speed window over between knots and Mach. The
-key only changes the display: nothing is sent to DCS, and a binding you gave it there still works.
-The **C-130J** shows its [selected values](docs/C-130J-Setup.md#the-pap3-and-fcu-displays) on the PAP3 and
-the FCU. The **F-14B** drives the AGP32 gear lights and clock. The **OH-58D** drives the AGP32 UTC clock.
-The **UH-1H** drives the RMP32 radio panel: the radio picked on the intercom selector, with
-its active and standby frequencies, the ADF and the VHF NAV. The **F-14B** and **F-14B(U)** drive
-it too: VHF1 shows the pilot's ARC-159 and VHF2 the RIO's ARC-182. The rings tune the standby
-frequency, or change the channel on PRESET, and the displays follow the radio's brightness knob.
-On the **M-2000C**, VHF1 shows and tunes the V/UHF radio, and VHF2 shows the UHF radio's channel
-and frequency, the rings changing the channel. On the **F/A-18C**, VHF1 is COMM 1 and VHF2 COMM 2:
-the rings change the preset channel or tune the manual frequency, and the knob push goes from one
-to the other. The **F-16C** works the same way, with COM 1 (UHF) on VHF1 and COM 2 (VHF) on VHF2;
-the channel only changes while the DED shows its main page. Its ILS key shows and tunes the ILS
-frequency, through the DED's T-ILS page. On the **A-10C**, VHF1 is the ARC-210 (or the VHF AM on
-an aircraft without it), VHF2 the UHF, VHF3 the VHF FM and the ILS key the ILS: the rings tune the
-standby frequency, or change the channel on a preset. With the ARC-210 shown, the AM key switches it
-between AM and FM, and is lit on AM. The ADF key is lit while the UHF or the VHF FM shown is in ADF.
-On the **AH-64D**, VHF1, VHF2, VHF3, HF1 and HF2 show and tune the VHF, UHF, FM1, FM2 and HF radios.
-See each aircraft's page for specifics.
-
-**LEDs** are yours to assign: on the **LEDs** tab, bind any DCS-BIOS indicator of the aircraft
-you fly to any LED on your panels — the FCU/EFIS and PAP3 legends (AP1, CMD A, …) light up only
-this way, except on the C-130J, the A-10C, the F-14B, the F-16C, the F/A-18C and the M-2000C, which light some of them out of the box.
-See [LED mapping](docs/LED-Mapping.md).
 
 ## Installation
 
