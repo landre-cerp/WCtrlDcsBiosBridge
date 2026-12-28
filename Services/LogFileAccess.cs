@@ -57,6 +57,8 @@ internal static class LogFileAccess
         @"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d+\|(?<level>[A-Z]+)\|",
         RegexOptions.Compiled);
 
+    public static bool IsEntryHeader(string line) => EntryHeader.IsMatch(line);
+
     /// <summary>Levels the "errors only" filter keeps. FATAL is in: it is the worst line the
     /// log can hold, and a filter named "errors" that hides it would be a trap.</summary>
     private static readonly HashSet<string> ErrorLevels = new(StringComparer.Ordinal)

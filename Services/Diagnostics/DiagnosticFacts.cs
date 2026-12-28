@@ -3,7 +3,7 @@ using WCtrlDcsBiosBridge.Config;
 
 namespace WCtrlDcsBiosBridge.Services.Diagnostics;
 
-/// <summary>What only the main window knows, captured at the moment the diagnostic starts.</summary>
+/// <summary>What only the main window knows, captured when the diagnostic starts and again when it ends.</summary>
 internal sealed record BridgeSnapshot(
     DcsBiosConfig Config,
     bool BridgeRunning,
@@ -22,6 +22,16 @@ internal sealed record DiagnosticFacts(
     IReadOnlyList<ExportScriptFact> ExportScripts,
     bool DcsRunning,
     TrafficFact Traffic);
+
+internal static class DiagnosticFactsExtensions
+{
+    /// <summary>
+    /// Takes in what the bridge learned while the diagnostic was listening. The configuration
+    /// stays the one that was tested.
+    /// </summary>
+    public static DiagnosticFacts WithCurrentBridge(this DiagnosticFacts facts, BridgeSnapshot current) =>
+        facts with { Bridge = current with { Config = facts.Bridge.Config } };
+}
 
 internal static class DiagnosticCollector
 {

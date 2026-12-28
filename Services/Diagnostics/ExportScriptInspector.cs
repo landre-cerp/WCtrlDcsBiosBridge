@@ -18,6 +18,9 @@ internal enum ExportScriptState
     /// <summary>The DCS-BIOS line is there, commented out.</summary>
     LineCommentedOut,
 
+    /// <summary>Export.lua names BIOS.lua, but in no form known to load it.</summary>
+    Unclear,
+
     /// <summary>Export.lua is there but could not be read.</summary>
     Unreadable
 }
@@ -37,11 +40,21 @@ internal static class ExportScriptInspector
 
     private static readonly Regex LineComment = new(@"--[^\r\n]*", RegexOptions.Compiled);
 
-    // Matches the path rather than the whole dofile() call: the README's line, forward
-    // slashes, a quoted string and a pcall wrapper all load DCS-BIOS just as well. The
+    // Forward slashes and a quoted string load DCS-BIOS just as well as the README's line. The
     // doubled backslash is what a quoted Lua string needs.
+    private const string BiosPath = @"DCS-BIOS[\\/]+BIOS\.lua";
+
+    // Followed by its argument on the same line or the next; the comma is pcall(dofile, ...).
+    private const string Loader = @"\b(?:dofile|loadfile)\b\s*[(,]?\s*[^\r\n;]*?";
+
     private static readonly Regex BiosReference = new(
-        @"DCS-BIOS[\\/]+BIOS\.lua", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        BiosPath, RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    private static readonly Regex DirectLoad = new(
+        Loader + BiosPath, RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    private static readonly Regex PathVariable = new(
+        @"\b(\w+)\s*=[^=\r\n;][^\r\n;]*?" + BiosPath, RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     public static ExportScriptFact Inspect(string dcsFolder)
     {
@@ -70,12 +83,19 @@ internal static class ExportScriptInspector
         // the lines inside it looking live.
         var active = LineComment.Replace(BlockComment.Replace(exportLua, string.Empty), string.Empty);
 
-        if (BiosReference.IsMatch(active)) return ExportScriptState.Ok;
+        if (LoadsBios(active)) return ExportScriptState.Ok;
+        if (LoadsBios(exportLua)) return ExportScriptState.LineCommentedOut;
+        if (BiosReference.IsMatch(active)) return ExportScriptState.Unclear;
 
         return BiosReference.IsMatch(exportLua)
             ? ExportScriptState.LineCommentedOut
             : ExportScriptState.LineMissing;
     }
+
+    /// <summary>Whether the script loads BIOS.lua, by its path or by a variable holding it.</summary>
+    private static bool LoadsBios(string lua) =>
+        DirectLoad.IsMatch(lua) ||
+        PathVariable.Matches(lua).Any(m => Regex.IsMatch(lua, Loader + $@"\b{m.Groups[1].Value}\b"));
 
     /// <summary>
     /// The DCS folder a ".../Scripts/DCS-BIOS/doc/json" path belongs to, or null when the

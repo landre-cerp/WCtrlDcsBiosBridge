@@ -41,7 +41,7 @@ public sealed partial class DiagnosticsPanel : UserControl
     /// <summary>
     /// Runs the diagnostic and returns a task that completes when the user closes the panel.
     /// </summary>
-    /// <param name="snapshot">Called at every run, so running again sees the current state.</param>
+    /// <param name="snapshot">Called on the UI thread, at the start and end of every run.</param>
     internal Task ShowAsync(Func<BridgeSnapshot> snapshot)
     {
         _snapshot = snapshot;
@@ -62,6 +62,7 @@ public sealed partial class DiagnosticsPanel : UserControl
         try
         {
             var facts = await DiagnosticCollector.CollectAsync(_snapshot());
+            facts = facts.WithCurrentBridge(_snapshot());
             _checks = DiagnosticEvaluator.Evaluate(facts);
             _deviceTests = facts.Bridge.DeviceTests;
             ShowChecks();
@@ -148,22 +149,28 @@ public sealed partial class DiagnosticsPanel : UserControl
         return row;
     }
 
-    private void CopyButton_Click(object sender, RoutedEventArgs e)
+    private async void CopyButton_Click(object sender, RoutedEventArgs e)
     {
-        if (_checks.Count == 0) return;
+        var checks = _checks;
+        var deviceTests = _deviceTests;
+        if (checks.Count == 0) return;
 
+        CopyButton.IsEnabled = false;
         try
         {
+            // Off the UI thread: the log is never trimmed, and all of it is read to find its end.
+            var logErrors = await Task.Run(ReadLogErrors);
+
             var package = new DataPackage();
             package.SetText(DiagnosticReport.Build(
                 AppVersionProvider.GetAppVersion(),
                 Environment.OSVersion.VersionString,
                 DateTime.Now,
-                _checks,
+                checks,
                 // Always English: whoever helps on the forum has to be able to read it.
                 (key, args) => Strings.FormatIn(LanguagePreference.English, key, args),
-                _deviceTests,
-                ReadLogErrors()));
+                deviceTests,
+                logErrors));
             Clipboard.SetContent(package);
 
             StatusText.Text = Strings.Get("Diagnostics_Copied");
@@ -174,7 +181,11 @@ public sealed partial class DiagnosticsPanel : UserControl
             StatusText.Text = Strings.Format("Diagnostics_FailedFormat", ex.Message);
         }
 
+        // A run started meanwhile owns the panel now.
+        if (_running) return;
+
         StatusText.Visibility = Visibility.Visible;
+        CopyButton.IsEnabled = _checks.Count > 0;
     }
 
     /// <summary>An unreadable log must not cost the user the rest of the report.</summary>
