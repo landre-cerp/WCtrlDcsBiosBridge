@@ -9,9 +9,12 @@ namespace WCtrlDcsBiosBridge.Services.Diagnostics;
 internal static class DiagnosticReport
 {
     private const int MaxErrorLines = 40;
+    private const int MaxLinesPerError = 8;
 
+    // An apostrophe is legal in a folder name (O'Connor), so it does not end the match: hiding
+    // a few words too many after a quoted path beats leaving half of a name.
     private static readonly Regex UserFolder = new(
-        @"([A-Z]:[\\/]+Users[\\/]+)[^\\/\r\n""']+",
+        @"([A-Z]:[\\/]+Users[\\/]+)[^\\/\r\n""]+",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     /// <param name="format">Resolves a resource key and its arguments to text.</param>
@@ -43,10 +46,40 @@ internal static class DiagnosticReport
         else
         {
             report.AppendLine("Last errors in the log:");
-            report.AppendLine(LogFileAccess.TailLines(new StringReader(logErrors), MaxErrorLines));
+            report.AppendLine(LastErrors(logErrors));
         }
 
         return MaskUserName(report.ToString());
+    }
+
+    /// <summary>
+    /// The most recent errors that fit, whole entries only. Long stack traces are cut from the
+    /// bottom: the first lines say what failed.
+    /// </summary>
+    private static string LastErrors(string logErrors)
+    {
+        var entries = new List<List<string>>();
+        foreach (var line in logErrors.Split('\n').Select(l => l.TrimEnd('\r')))
+        {
+            if (entries.Count == 0 || LogFileAccess.IsEntryHeader(line)) entries.Add([]);
+            entries[^1].Add(line);
+        }
+
+        var kept = new List<string>();
+        foreach (var entry in Enumerable.Reverse(entries))
+        {
+            if (entry.Count > MaxLinesPerError)
+            {
+                var cut = entry.Count - (MaxLinesPerError - 1);
+                entry.RemoveRange(MaxLinesPerError - 1, cut);
+                entry.Add($"   ... ({cut} more lines)");
+            }
+
+            if (kept.Count + entry.Count > MaxErrorLines) break;
+            kept.InsertRange(0, entry);
+        }
+
+        return string.Join(Environment.NewLine, kept);
     }
 
     /// <summary>

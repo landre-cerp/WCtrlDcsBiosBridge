@@ -273,6 +273,7 @@
   <data name="Diag_Export_NoFile" xml:space="preserve"><value>Il n’y a pas de Scripts\Export.lua dans {0}. Créez-le avec cette ligne, puis redémarrez DCS : dofile(lfs.writedir() .. [[Scripts\DCS-BIOS\BIOS.lua]])</value></data>
   <data name="Diag_Export_NoLine" xml:space="preserve"><value>Scripts\Export.lua dans {0} ne charge pas DCS-BIOS ; un autre outil l’a peut-être réécrit. Ajoutez cette ligne, puis redémarrez DCS : dofile(lfs.writedir() .. [[Scripts\DCS-BIOS\BIOS.lua]])</value></data>
   <data name="Diag_Export_Commented" xml:space="preserve"><value>La ligne DCS-BIOS de Scripts\Export.lua dans {0} est en commentaire. Retirez les -- qui la précèdent, puis redémarrez DCS.</value></data>
+  <data name="Diag_Export_Unclear" xml:space="preserve"><value>Scripts\Export.lua dans {0} mentionne DCS-BIOS, mais sous une forme que l’application ne reconnaît pas. Vérifiez qu’il exécute cette ligne : dofile(lfs.writedir() .. [[Scripts\DCS-BIOS\BIOS.lua]])</value></data>
   <data name="Diag_Export_Unreadable" xml:space="preserve"><value>Impossible de lire Scripts\Export.lua dans {0}.</value></data>
   <data name="Diag_Export_OtherFolder" xml:space="preserve"><value>DCS-BIOS est installé dans {0} mais pas dans {1}. Si vous utilisez le second, installez-le là aussi.</value></data>
   <data name="Diag_Dcs" xml:space="preserve"><value>DCS World</value></data>

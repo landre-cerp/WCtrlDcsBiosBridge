@@ -273,6 +273,7 @@
   <data name="Diag_Export_NoFile" xml:space="preserve"><value>There is no Scripts\Export.lua in {0}. Create it with this line, then restart DCS: dofile(lfs.writedir() .. [[Scripts\DCS-BIOS\BIOS.lua]])</value></data>
   <data name="Diag_Export_NoLine" xml:space="preserve"><value>Scripts\Export.lua in {0} does not load DCS-BIOS; another tool may have rewritten it. Add this line, then restart DCS: dofile(lfs.writedir() .. [[Scripts\DCS-BIOS\BIOS.lua]])</value></data>
   <data name="Diag_Export_Commented" xml:space="preserve"><value>The DCS-BIOS line of Scripts\Export.lua in {0} is commented out. Remove the -- in front of it, then restart DCS.</value></data>
+  <data name="Diag_Export_Unclear" xml:space="preserve"><value>Scripts\Export.lua in {0} mentions DCS-BIOS, but not in a form the app recognizes. Check that it runs this line: dofile(lfs.writedir() .. [[Scripts\DCS-BIOS\BIOS.lua]])</value></data>
   <data name="Diag_Export_Unreadable" xml:space="preserve"><value>Scripts\Export.lua in {0} could not be read.</value></data>
   <data name="Diag_Export_OtherFolder" xml:space="preserve"><value>DCS-BIOS is set up in {0} but not in {1}. If you fly the second one, install it there too.</value></data>
   <data name="Diag_Dcs" xml:space="preserve"><value>DCS World</value></data>

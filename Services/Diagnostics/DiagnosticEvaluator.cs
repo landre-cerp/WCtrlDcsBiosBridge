@@ -85,6 +85,14 @@ internal static class DiagnosticEvaluator
                    ?? scripts.FirstOrDefault(s => s.State == ExportScriptState.Ok)
                    ?? scripts[0];
 
+        // The script may well load it in its own way: only the lack of data makes that suspect.
+        if (main.State == ExportScriptState.Unclear)
+        {
+            return HasTraffic(facts)
+                ? new(title, DiagnosticStatus.Pass, "Diag_Export_Ok", main.DcsFolder)
+                : new(title, DiagnosticStatus.Warning, MessageFor(main.State), main.DcsFolder);
+        }
+
         if (main.State != ExportScriptState.Ok)
         {
             // Data coming in proves DCS loads DCS-BIOS from somewhere, whatever this file says.
@@ -94,7 +102,7 @@ internal static class DiagnosticEvaluator
 
         // A second DCS folder without DCS-BIOS is usually a leftover, but it is the answer
         // when DCS is running and nothing arrives.
-        var other = scripts.FirstOrDefault(s => s.State != ExportScriptState.Ok);
+        var other = scripts.FirstOrDefault(s => s.State is not (ExportScriptState.Ok or ExportScriptState.Unclear));
         if (other != null && facts.DcsRunning && !HasTraffic(facts))
             return new(title, DiagnosticStatus.Warning, "Diag_Export_OtherFolder", main.DcsFolder, other.DcsFolder);
 
@@ -107,6 +115,7 @@ internal static class DiagnosticEvaluator
         ExportScriptState.ExportLuaMissing => "Diag_Export_NoFile",
         ExportScriptState.LineMissing => "Diag_Export_NoLine",
         ExportScriptState.LineCommentedOut => "Diag_Export_Commented",
+        ExportScriptState.Unclear => "Diag_Export_Unclear",
         ExportScriptState.Unreadable => "Diag_Export_Unreadable",
         _ => "Diag_Export_Ok"
     };

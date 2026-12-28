@@ -43,6 +43,10 @@ public class DiagnosticsTests
     [InlineData("--[[\n" + "dofile('Scripts/DCS-BIOS/BIOS.lua')" + "\n]]", "LineCommentedOut")]
     [InlineData("--[==[\n" + ReadmeLine + "\n]==]", "LineCommentedOut")]
     [InlineData("--[[ SRS ]]\n" + ReadmeLine, "Ok")]
+    [InlineData("local bios = [[Scripts\\DCS-BIOS\\BIOS.lua]]\ndofile(lfs.writedir() .. bios)", "Ok")]
+    [InlineData("local bios = [[Scripts\\DCS-BIOS\\BIOS.lua]]\n-- dofile(bios)", "LineCommentedOut")]
+    [InlineData("local bios = [[Scripts\\DCS-BIOS\\BIOS.lua]]\ndofile(tacview)", "Unclear")]
+    [InlineData("dofile(\n  lfs.writedir() .. [[Scripts\\DCS-BIOS\\BIOS.lua]])", "Ok")]
     [InlineData("local Tacviewlfs=require('lfs')", "LineMissing")]
     [InlineData("", "LineMissing")]
     public void ExportLua_IsClassified(string content, string expected) =>
@@ -97,6 +101,29 @@ public class DiagnosticsTests
         var facts = Healthy() with { ExportScripts = [new(Folder, ExportScriptState.LineMissing)] };
 
         Assert.Equal(DiagnosticStatus.Warning, Verdict(facts)?.Status);
+    }
+
+    [Fact]
+    public void UnclearScript_IsSuspectOnlyWithoutData()
+    {
+        var facts = Healthy() with { ExportScripts = [new(Folder, ExportScriptState.Unclear)] };
+
+        Assert.Null(Verdict(facts));
+        Assert.Contains(DiagnosticEvaluator.Evaluate(Silent(facts)),
+            c => c.MessageKey == "Diag_Export_Unclear" && c.Status == DiagnosticStatus.Warning);
+    }
+
+    [Fact]
+    public void WhatTheBridgeLearnsDuringTheRun_IsUsed()
+    {
+        var end = Healthy().Bridge with { Config = new DcsBiosConfig() };
+        var start = Healthy();
+        start = start with { Bridge = start.Bridge with { AircraftName = null, DcsBiosVersion = null } };
+
+        var facts = start.WithCurrentBridge(end);
+
+        Assert.Null(Verdict(facts));
+        Assert.Same(start.Bridge.Config, facts.Bridge.Config);
     }
 
     [Fact]
@@ -181,6 +208,27 @@ public class DiagnosticsTests
         Assert.DoesNotContain("Jane", report);
         Assert.Contains(@"C:\Users\<user>\Saved Games\DCS", report);
         Assert.Contains("c:/users/<user>/app/log.txt", report);
+    }
+
+    [Fact]
+    public void Report_HidesAUserNameWithAnApostrophe() =>
+        Assert.Equal(@"C:\Users\<user>\Saved Games",
+            DiagnosticReport.MaskUserName(@"C:\Users\Jane O'Connor\Saved Games"));
+
+    [Fact]
+    public void Report_KeepsTheMessageOfALongError()
+    {
+        static string Error(string message, int frames) => string.Join("\n",
+            Enumerable.Range(1, frames).Select(i => $"   at Frame{i}()").Prepend($"2026-01-01 00:00:00.0|ERROR|{message}"));
+
+        var report = DiagnosticReport.Build("1.0", "Windows", DateTime.UnixEpoch, [], (key, _) => key,
+            Error("first", 60) + "\n" + Error("second", 60));
+
+        Assert.Contains("|ERROR|first", report);
+        Assert.Contains("|ERROR|second", report);
+        Assert.Contains("Frame6()", report);
+        Assert.DoesNotContain("Frame7()", report);
+        Assert.Contains("(54 more lines)", report);
     }
 
     // --- Probe ---
