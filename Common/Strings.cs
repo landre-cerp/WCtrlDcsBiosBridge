@@ -19,22 +19,28 @@ internal static class Strings
     /// <summary>Set at startup and on every language toggle; drives which resw candidate Get/Format resolve.</summary>
     public static LanguagePreference CurrentLanguage { get; set; } = LanguagePreference.System;
 
-    public static string Get(string key)
+    public static string Get(string key) => GetIn(CurrentLanguage, key);
+
+    private static string GetIn(LanguagePreference language, string key)
     {
-        var context = BuildContext();
+        var context = BuildContext(language);
         var candidate = context is null ? ResourceMap.GetValue(key) : ResourceMap.GetValue(key, context);
         return candidate.ValueAsString;
     }
 
     public static string Format(string key, params object?[] args) => string.Format(Get(key), args);
 
-    private static ResourceContext? BuildContext()
+    /// <summary>For text meant for someone other than the user, whatever language they chose.</summary>
+    public static string FormatIn(LanguagePreference language, string key, params object?[] args) =>
+        string.Format(GetIn(language, key), args);
+
+    private static ResourceContext? BuildContext(LanguagePreference language)
     {
-        if (CurrentLanguage == LanguagePreference.System)
+        if (language == LanguagePreference.System)
             return null;
 
         var context = Manager.CreateResourceContext();
-        context.QualifierValues["Language"] = CurrentLanguage switch
+        context.QualifierValues["Language"] = language switch
         {
             LanguagePreference.French => "fr-FR",
             LanguagePreference.German => "de-DE",
