@@ -20,6 +20,7 @@ public sealed partial class DiagnosticsPanel : UserControl
 
     private Func<BridgeSnapshot>? _snapshot;
     private IReadOnlyList<DiagnosticCheck> _checks = [];
+    private IReadOnlyList<DeviceTestResult> _deviceTests = [];
     private TaskCompletionSource? _tcs;
     private bool _running;
 
@@ -62,6 +63,7 @@ public sealed partial class DiagnosticsPanel : UserControl
         {
             var facts = await DiagnosticCollector.CollectAsync(_snapshot());
             _checks = DiagnosticEvaluator.Evaluate(facts);
+            _deviceTests = facts.Bridge.DeviceTests;
             ShowChecks();
         }
         catch (Exception ex)
@@ -160,6 +162,7 @@ public sealed partial class DiagnosticsPanel : UserControl
                 _checks,
                 // Always English: whoever helps on the forum has to be able to read it.
                 (key, args) => Strings.FormatIn(LanguagePreference.English, key, args),
+                _deviceTests,
                 ReadLogErrors()));
             Clipboard.SetContent(package);
 

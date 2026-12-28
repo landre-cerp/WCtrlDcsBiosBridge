@@ -1,0 +1,173 @@
+using WCtrlDcsBiosBridge.Devices;
+using WCtrlDcsBiosBridge.Devices.Frontpanels;
+using WwDevicesDotNet;
+
+namespace WCtrlDcsBiosBridge.Services.Diagnostics;
+
+/// <summary>What the test of one device established, for the report.</summary>
+/// <param name="Error">Why nothing could be sent, or null.</param>
+/// <param name="LastInput">The last control used on it, or null when none was.</param>
+/// <param name="SeenLit">What the user answered, or null when they did not.</param>
+internal sealed record DeviceTestResult(string DeviceName, string? Error, string? LastInput, bool? SeenLit);
+
+/// <summary>
+/// Lights everything on one device and reports the controls used on it.
+/// </summary>
+/// <remarks>
+/// Not throwing proves little: the CDU driver swallows write errors. That is why the test
+/// also asks the user what they see, and to press a key.
+/// The methods write to USB and block, so call them off the UI thread. They may be called
+/// from any thread; the device is only written to by one at a time.
+/// </remarks>
+internal abstract class DeviceTester : IDisposable
+{
+    private const int BlinkCount = 3;
+    private static readonly TimeSpan BlinkInterval = TimeSpan.FromMilliseconds(250);
+
+    private readonly object _gate = new();
+    private bool _finished;
+
+    protected DeviceTester(string deviceName) => DeviceName = deviceName;
+
+    public string DeviceName { get; }
+
+    /// <summary>Raised on the device's input thread, with the name of the control.</summary>
+    public event Action<string>? ControlUsed;
+
+    /// <summary>Raised on any thread when the device is unplugged.</summary>
+    public event Action? Disconnected;
+
+    public static DeviceTester For(DeviceInfo device) => device.Cdu is { } cdu
+        ? new CduTester(cdu, device.DisplayName)
+        : new FrontpanelTester(device.Frontpanel!, device.DisplayName, DeviceTestPattern.FamilyOf(device.Frontpanel!));
+
+    public void LightAll() => WhileTesting(SendPattern);
+
+    /// <summary>Blinks the device so it can be told from another of the same model.</summary>
+    public void Identify() => WhileTesting(() =>
+    {
+        for (var i = 0; i < BlinkCount; i++)
+        {
+            SetLights(false);
+            Thread.Sleep(BlinkInterval);
+            SetLights(true);
+            Thread.Sleep(BlinkInterval);
+        }
+    });
+
+    /// <summary>Blanks the device, as it is after connecting. It can be lit again.</summary>
+    public void TurnOff() => WhileTesting(Blank);
+
+    /// <summary>
+    /// Blanks the device and ends the test: whatever is still queued no longer writes to it,
+    /// so the bridge can have it.
+    /// </summary>
+    public void Finish()
+    {
+        lock (_gate)
+        {
+            if (_finished) return;
+            _finished = true;
+            Blank();
+        }
+    }
+
+    public abstract void Dispose();
+
+    protected abstract void SendPattern();
+    protected abstract void SetLights(bool on);
+    protected abstract void Blank();
+
+    protected void RaiseControlUsed(string control) => ControlUsed?.Invoke(control);
+    protected void OnDisconnected(object? sender, EventArgs e) => Disconnected?.Invoke();
+
+    private void WhileTesting(Action action)
+    {
+        lock (_gate)
+        {
+            if (!_finished) action();
+        }
+    }
+}
+
+internal sealed class CduTester : DeviceTester
+{
+    private readonly ICdu _cdu;
+
+    public CduTester(ICdu cdu, string deviceName) : base(deviceName)
+    {
+        _cdu = cdu;
+        _cdu.KeyDown += OnKeyDown;
+        _cdu.Disconnected += OnDisconnected;
+    }
+
+    // No font is sent. Flashing one here and the aircraft's soon after corrupts the glyphs.
+    protected override void SendPattern()
+    {
+        DeviceTestPattern.FillScreen(_cdu.Screen, DeviceName);
+        _cdu.Leds.TurnAllOn(true);
+        SetLights(true);
+        _cdu.RefreshDisplay(skipDuplicateCheck: true);
+        _cdu.RefreshLeds(skipDuplicateCheck: true);
+    }
+
+    protected override void SetLights(bool on)
+    {
+        var percent = on ? 100 : 0;
+        _cdu.DisplayBrightnessPercent = percent;
+        _cdu.BacklightBrightnessPercent = percent;
+        _cdu.LedBrightnessPercent = percent;
+        // The setters skip a value they already hold, which may not be what the device shows.
+        _cdu.RefreshBrightnesses();
+    }
+
+    protected override void Blank() => _cdu.Reset();
+
+    private void OnKeyDown(object? sender, KeyEventArgs e) => RaiseControlUsed(e.Key.ToString());
+
+    public override void Dispose()
+    {
+        _cdu.KeyDown -= OnKeyDown;
+        _cdu.Disconnected -= OnDisconnected;
+    }
+}
+
+internal sealed class FrontpanelTester : DeviceTester
+{
+    private readonly IFrontpanel _panel;
+    private readonly LedDeviceFamily? _family;
+
+    public FrontpanelTester(IFrontpanel panel, string deviceName, LedDeviceFamily? family) : base(deviceName)
+    {
+        _panel = panel;
+        _family = family;
+        _panel.ControlActivated += OnControlActivated;
+        _panel.Disconnected += OnDisconnected;
+    }
+
+    protected override void SendPattern()
+    {
+        // The driver ignores writes to a closed device, which would pass for a success.
+        if (!_panel.IsConnected) throw new InvalidOperationException("Device is not connected.");
+
+        SetLights(true);
+        if (DeviceTestPattern.DisplayFor(_family) is { } display) _panel.UpdateDisplay(display);
+        if (DeviceTestPattern.LedsFor(_family) is { } leds) _panel.UpdateLeds(leds);
+    }
+
+    protected override void SetLights(bool on)
+    {
+        var value = on ? byte.MaxValue : byte.MinValue;
+        _panel.SetBrightness(value, value, value);
+    }
+
+    protected override void Blank() => _panel.Reset();
+
+    private void OnControlActivated(object? sender, FrontpanelEventArgs e) => RaiseControlUsed(e.ControlId);
+
+    public override void Dispose()
+    {
+        _panel.ControlActivated -= OnControlActivated;
+        _panel.Disconnected -= OnDisconnected;
+    }
+}

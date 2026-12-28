@@ -9,7 +9,8 @@ internal sealed record BridgeSnapshot(
     bool BridgeRunning,
     string? DcsBiosVersion,
     string? AircraftName,
-    IReadOnlyList<string> DeviceNames);
+    IReadOnlyList<string> DeviceNames,
+    IReadOnlyList<DeviceTestResult> DeviceTests);
 
 /// <summary>Everything the diagnostic observed, before any judgement about it.</summary>
 internal sealed record DiagnosticFacts(
