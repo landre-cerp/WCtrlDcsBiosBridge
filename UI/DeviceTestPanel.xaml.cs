@@ -61,12 +61,21 @@ public sealed partial class DeviceTestPanel : UserControl
         CloseDeviceTestButton.IsEnabled = false;
         LightAgainButton.IsEnabled = false;
 
-        var results = _rows.Select(r => r.Result).ToList();
-        await Task.WhenAll(_rows.Select(r => r.FinishAsync()));
+        var results = await Task.WhenAll(_rows.Select(r => r.FinishAsync()));
 
         _rows.Clear();
         DevicesPanel.Children.Clear();
         return results;
+    }
+
+    /// <summary>
+    /// Ends the test at once, for when the app closes under it. Blocks until the devices are
+    /// dark, because the caller disposes of them next.
+    /// </summary>
+    internal void Abort()
+    {
+        _turnOffTimer.Stop();
+        foreach (var row in _rows) row.Finish();
     }
 
     private void LightAll()
@@ -107,6 +116,10 @@ public sealed partial class DeviceTestPanel : UserControl
         private readonly TextBlock _sent = Detail();
         private readonly TextBlock _input = Detail();
 
+        private readonly Button _identify = new() { Content = Strings.Get("DeviceTest_Identify"), FontSize = 12 };
+
+        private Task _pending = Task.CompletedTask;
+        private bool _lit;
         private string? _error;
         private string? _lastInput;
         private bool _unplugged;
@@ -135,23 +148,73 @@ public sealed partial class DeviceTestPanel : UserControl
 
         public FrameworkElement Element { get; }
 
-        public DeviceTestResult Result => new(_tester.DeviceName, _error, _lastInput);
-
-        public void LightAll() => _ = SendAsync(_tester.LightAll);
-
-        public void TurnOff() => _ = SendAsync(_tester.TurnOff);
-
-        public async Task FinishAsync()
+        public void LightAll()
         {
-            await SendAsync(_tester.Finish);
+            _lit = true;
+            _identify.IsEnabled = true;
+            Queue(LightAllAsync());
+        }
+
+        public void TurnOff()
+        {
+            _lit = false;
+            _identify.IsEnabled = false;
+            Queue(TryAsync(_tester.TurnOff));
+        }
+
+        /// <summary>Waits for what was sent, so the result is final, then ends the test.</summary>
+        public async Task<DeviceTestResult> FinishAsync()
+        {
+            _identify.IsEnabled = false;
+            await _pending;
+            var result = new DeviceTestResult(_tester.DeviceName, _error, _lastInput);
+
+            await Task.Run(Finish);
+            return result;
+        }
+
+        public void Finish()
+        {
+            try
+            {
+                _tester.Finish();
+            }
+            catch (Exception ex)
+            {
+                Logger.Warn(ex, $"Could not turn {_tester.DeviceName} off after the device test");
+            }
+
             _tester.Dispose();
         }
 
-        private async Task SendAsync(Action send)
+        private void Queue(Task send) => _pending = Task.WhenAll(_pending, send);
+
+        private async Task IdentifyAsync()
+        {
+            _identify.IsEnabled = false;
+            await TryAsync(_tester.Identify);
+            _identify.IsEnabled = _lit;
+        }
+
+        /// <summary>For what is not the test itself: its outcome says nothing about whether the
+        /// lights came on, so it leaves the reported one alone.</summary>
+        private async Task TryAsync(Action send)
         {
             try
             {
                 await Task.Run(send);
+            }
+            catch (Exception ex)
+            {
+                Logger.Warn(ex, $"Device test command failed on {_tester.DeviceName}");
+            }
+        }
+
+        private async Task LightAllAsync()
+        {
+            try
+            {
+                await Task.Run(_tester.LightAll);
                 if (_unplugged) return;
 
                 _error = null;
@@ -174,13 +237,7 @@ public sealed partial class DeviceTestPanel : UserControl
 
         private Border Build()
         {
-            var identify = new Button { Content = Strings.Get("DeviceTest_Identify"), FontSize = 12 };
-            identify.Click += async (_, _) =>
-            {
-                identify.IsEnabled = false;
-                await SendAsync(_tester.Identify);
-                identify.IsEnabled = true;
-            };
+            _identify.Click += (_, _) => Queue(IdentifyAsync());
 
             var name = new TextBlock
             {
@@ -194,9 +251,9 @@ public sealed partial class DeviceTestPanel : UserControl
             var header = new Grid();
             header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            Grid.SetColumn(identify, 1);
+            Grid.SetColumn(_identify, 1);
             header.Children.Add(name);
-            header.Children.Add(identify);
+            header.Children.Add(_identify);
 
             var content = new StackPanel();
             content.Children.Add(header);

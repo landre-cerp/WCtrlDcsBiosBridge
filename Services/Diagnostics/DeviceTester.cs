@@ -24,6 +24,7 @@ internal abstract class DeviceTester : IDisposable
     private static readonly TimeSpan BlinkInterval = TimeSpan.FromMilliseconds(250);
 
     private readonly object _gate = new();
+    private bool _lit;
     private bool _finished;
 
     protected DeviceTester(string deviceName) => DeviceName = deviceName;
@@ -40,11 +41,20 @@ internal abstract class DeviceTester : IDisposable
         ? new CduTester(cdu, device.DisplayName)
         : new FrontpanelTester(device.Frontpanel!, device.DisplayName, DeviceTestPattern.FamilyOf(device.Frontpanel!));
 
-    public void LightAll() => WhileTesting(SendPattern);
+    public void LightAll() => WhileTesting(() =>
+    {
+        _lit = true;
+        SendPattern();
+    });
 
-    /// <summary>Blinks the device so it can be told from another of the same model.</summary>
+    /// <summary>
+    /// Blinks the device so it can be told from another of the same model. Does nothing once
+    /// it is turned off: ending lit, it would stay so with nothing left to turn it off.
+    /// </summary>
     public void Identify() => WhileTesting(() =>
     {
+        if (!_lit) return;
+
         for (var i = 0; i < BlinkCount; i++)
         {
             SetLights(false);
@@ -54,11 +64,15 @@ internal abstract class DeviceTester : IDisposable
         }
     });
 
-    /// <summary>Blanks the device, as it is after connecting. It can be lit again.</summary>
-    public void TurnOff() => WhileTesting(Blank);
+    /// <summary>Makes the device dark. It can be lit again.</summary>
+    public void TurnOff() => WhileTesting(() =>
+    {
+        _lit = false;
+        Blank();
+    });
 
     /// <summary>
-    /// Blanks the device and ends the test: whatever is still queued no longer writes to it,
+    /// Makes the device dark and ends the test: whatever is still queued no longer writes to it,
     /// so the bridge can have it.
     /// </summary>
     public void Finish()
@@ -75,6 +89,12 @@ internal abstract class DeviceTester : IDisposable
 
     protected abstract void SendPattern();
     protected abstract void SetLights(bool on);
+
+    /// <summary>
+    /// Clears the displays and LEDs and turns the backlight off. The display and LED levels
+    /// stay up: with nothing on them they are dark already, and when the user leaves lighting
+    /// to SimApp Pro the bridge would not raise them again, and would run on a black screen.
+    /// </summary>
     protected abstract void Blank();
 
     protected void RaiseControlUsed(string control) => ControlUsed?.Invoke(control);
@@ -120,7 +140,11 @@ internal sealed class CduTester : DeviceTester
         _cdu.RefreshBrightnesses();
     }
 
-    protected override void Blank() => _cdu.Reset();
+    protected override void Blank()
+    {
+        _cdu.Reset();
+        _cdu.BacklightBrightnessPercent = 0;
+    }
 
     private void OnKeyDown(object? sender, KeyEventArgs e) => RaiseControlUsed(e.Key.ToString());
 
@@ -160,7 +184,11 @@ internal sealed class FrontpanelTester : DeviceTester
         _panel.SetBrightness(value, value, value);
     }
 
-    protected override void Blank() => _panel.Reset();
+    protected override void Blank()
+    {
+        _panel.Reset();
+        _panel.SetBrightness(0, byte.MaxValue, byte.MaxValue);
+    }
 
     private void OnControlActivated(object? sender, FrontpanelEventArgs e) => RaiseControlUsed(e.ControlId);
 

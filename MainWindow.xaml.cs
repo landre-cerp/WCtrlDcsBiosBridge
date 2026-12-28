@@ -835,6 +835,10 @@ public partial class MainWindow : Window, IDisposable, INotifyPropertyChanged
         try { _deviceWatcher?.Dispose(); _deviceWatcher = null; }
         catch (Exception ex) { Logger.Warn(ex, "Error disposing device watcher during close"); }
 
+        // Before the devices are disposed of, and whether or not the app manages lighting: the
+        // test lit them, so nobody else will turn them off.
+        if (_deviceTestOpen) DeviceTestPanelControl.Abort();
+
         if (bridgeManager != null)
         {
             try

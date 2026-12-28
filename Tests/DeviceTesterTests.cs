@@ -82,7 +82,7 @@ public class DeviceTesterTests
         tester.Identify();
         tester.Finish();
 
-        Assert.Equal(["reset"], panel.Calls);
+        Assert.Equal(["reset", "0/255/255"], panel.Calls);
     }
 
     [Fact]
@@ -91,9 +91,25 @@ public class DeviceTesterTests
         var panel = new FakePanel();
         using var tester = new FrontpanelTester(panel, "PAP", LedDeviceFamily.Pap3);
 
+        tester.LightAll();
         tester.Identify();
 
         Assert.Contains("0/0/0", panel.Calls);
+        Assert.Equal("255/255/255", panel.Calls[^1]);
+    }
+
+    [Fact]
+    public void AfterTurnOff_IdentifyDoesNotLightTheDeviceAgain()
+    {
+        var panel = new FakePanel();
+        using var tester = new FrontpanelTester(panel, "PDC", family: null);
+
+        tester.LightAll();
+        tester.TurnOff();
+        tester.Identify();
+        Assert.Equal("0/255/255", panel.Calls[^1]);
+
+        tester.LightAll();
         Assert.Equal("255/255/255", panel.Calls[^1]);
     }
 
