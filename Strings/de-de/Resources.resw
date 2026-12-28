@@ -250,4 +250,55 @@
   <data name="LedMappingSaveFailed" xml:space="preserve"><value>Die LED-Zuordnungsdatei konnte nicht gespeichert werden.</value></data>
   <data name="LedMappingBuiltInFormat" xml:space="preserve"><value>{0} (eingebaut)</value></data>
   <data name="LedMappingComputedFormat" xml:space="preserve"><value>eingebaut, aus {0}</value></data>
+
+  <!-- DiagnosticsPanel -->
+  <data name="Diagnostics_Run" xml:space="preserve"><value>Diagnose starten</value></data>
+  <data name="Diagnostics_Header" xml:space="preserve"><value>Diagnose</value></data>
+  <data name="Diagnostics_RunAgain" xml:space="preserve"><value>Erneut ausführen</value></data>
+  <data name="Diagnostics_Copy" xml:space="preserve"><value>Bericht kopieren</value></data>
+  <data name="Diagnostics_Running" xml:space="preserve"><value>Warte auf Daten von DCS. Das dauert einige Sekunden...</value></data>
+  <data name="Diagnostics_AllGood" xml:space="preserve"><value>Alles funktioniert: Daten von DCS kommen an und das Flugzeug wird erkannt.</value></data>
+  <data name="Diagnostics_Copied" xml:space="preserve"><value>Bericht kopiert. Fügen Sie ihn in Ihren Beitrag im Forum, auf Discord oder GitHub ein.</value></data>
+  <data name="Diagnostics_FailedFormat" xml:space="preserve"><value>Ein Fehler ist aufgetreten: {0}</value></data>
+  <data name="Diag_Json" xml:space="preserve"><value>DCS-BIOS-Dateien</value></data>
+  <data name="Diag_Json_Ok" xml:space="preserve"><value>Gefunden in {0}</value></data>
+  <data name="Diag_Json_NotSet" xml:space="preserve"><value>Der JSON-Ordner von DCS-BIOS ist nicht festgelegt. Wählen Sie ihn in der Konfiguration aus.</value></data>
+  <data name="Diag_Json_NotFound" xml:space="preserve"><value>Der JSON-Ordner von DCS-BIOS existiert nicht mehr: {0}. Installieren Sie DCS-BIOS neu oder wählen Sie den richtigen Ordner in der Konfiguration.</value></data>
+  <data name="Diag_Json_NoMetadata" xml:space="preserve"><value>MetadataStart.json fehlt in {0}, daher kann kein Flugzeug erkannt werden. Installieren Sie DCS-BIOS neu.</value></data>
+  <data name="Diag_Json_Missing" xml:space="preserve"><value>Einige Flugzeugdateien fehlen: {0}. Aktualisieren Sie DCS-BIOS, wenn Sie eines davon fliegen.</value></data>
+  <data name="Diag_Export" xml:space="preserve"><value>Export-Skript</value></data>
+  <data name="Diag_Export_Ok" xml:space="preserve"><value>DCS-BIOS wird von Export.lua geladen in {0}</value></data>
+  <data name="Diag_Export_NoFolder" xml:space="preserve"><value>In „Gespeicherte Spiele“ wurde kein DCS-Ordner gefunden, daher konnte Export.lua nicht geprüft werden.</value></data>
+  <data name="Diag_Export_NoBiosLua" xml:space="preserve"><value>Scripts\DCS-BIOS\BIOS.lua fehlt in {0}. Installieren Sie DCS-BIOS dort neu.</value></data>
+  <data name="Diag_Export_NoFile" xml:space="preserve"><value>In {0} gibt es keine Scripts\Export.lua. Erstellen Sie sie mit dieser Zeile und starten Sie DCS neu: dofile(lfs.writedir() .. [[Scripts\DCS-BIOS\BIOS.lua]])</value></data>
+  <data name="Diag_Export_NoLine" xml:space="preserve"><value>Scripts\Export.lua in {0} lädt DCS-BIOS nicht; möglicherweise hat ein anderes Programm die Datei überschrieben. Fügen Sie diese Zeile hinzu und starten Sie DCS neu: dofile(lfs.writedir() .. [[Scripts\DCS-BIOS\BIOS.lua]])</value></data>
+  <data name="Diag_Export_Commented" xml:space="preserve"><value>Die DCS-BIOS-Zeile in Scripts\Export.lua in {0} ist auskommentiert. Entfernen Sie das -- davor und starten Sie DCS neu.</value></data>
+  <data name="Diag_Export_Unclear" xml:space="preserve"><value>Scripts\Export.lua in {0} erwähnt DCS-BIOS, aber in einer Form, die die App nicht erkennt. Prüfen Sie, ob diese Zeile ausgeführt wird: dofile(lfs.writedir() .. [[Scripts\DCS-BIOS\BIOS.lua]])</value></data>
+  <data name="Diag_Export_Unreadable" xml:space="preserve"><value>Scripts\Export.lua in {0} konnte nicht gelesen werden.</value></data>
+  <data name="Diag_Export_OtherFolder" xml:space="preserve"><value>DCS-BIOS ist in {0} eingerichtet, aber nicht in {1}. Wenn Sie die zweite Version fliegen, installieren Sie es auch dort.</value></data>
+  <data name="Diag_Dcs" xml:space="preserve"><value>DCS World</value></data>
+  <data name="Diag_Dcs_Ok" xml:space="preserve"><value>Läuft</value></data>
+  <data name="Diag_Dcs_Remote" xml:space="preserve"><value>Läuft nicht auf diesem Computer, aber die Daten kommen an.</value></data>
+  <data name="Diag_Dcs_NotRunning" xml:space="preserve"><value>DCS läuft nicht. Starten Sie es, steigen Sie in ein Cockpit und führen Sie die Diagnose erneut aus.</value></data>
+  <data name="Diag_Port" xml:space="preserve"><value>Netzwerkport</value></data>
+  <data name="Diag_Port_Ok" xml:space="preserve"><value>Lauscht auf {0}:{1}</value></data>
+  <data name="Diag_Port_Failed" xml:space="preserve"><value>UDP-Port {0} konnte nicht geöffnet werden: {1} Schließen Sie andere Programme, die diesen Port verwenden.</value></data>
+  <data name="Diag_Traffic" xml:space="preserve"><value>Daten von DCS</value></data>
+  <data name="Diag_Traffic_Ok" xml:space="preserve"><value>{0} Pakete empfangen</value></data>
+  <data name="Diag_Traffic_None" xml:space="preserve"><value>DCS läuft, sendet aber nichts. Steigen Sie bei laufender Mission (nicht pausiert) in ein Cockpit und führen Sie die Diagnose erneut aus. Falls es weiterhin fehlschlägt: DCS neu starten, VPN trennen und die App in der Firewall zulassen.</value></data>
+  <data name="Diag_Traffic_NoDcs" xml:space="preserve"><value>Nicht geprüft: DCS läuft nicht.</value></data>
+  <data name="Diag_Traffic_NoPort" xml:space="preserve"><value>Nicht geprüft: Der Netzwerkport konnte nicht geöffnet werden.</value></data>
+  <data name="Diag_Version" xml:space="preserve"><value>DCS-BIOS-Version</value></data>
+  <data name="Diag_Version_Ok" xml:space="preserve"><value>{0}</value></data>
+  <data name="Diag_Version_Old" xml:space="preserve"><value>Version {0} ist zu alt. Installieren Sie {1} oder neuer.</value></data>
+  <data name="Diag_Version_Unknown" xml:space="preserve"><value>DCS-BIOS hat seine Version noch nicht gesendet.</value></data>
+  <data name="Diag_Aircraft" xml:space="preserve"><value>Flugzeug</value></data>
+  <data name="Diag_Aircraft_Ok" xml:space="preserve"><value>{0} (DCS-Name: {1})</value></data>
+  <data name="Diag_Aircraft_None" xml:space="preserve"><value>Daten kommen an, aber es wird kein Flugzeug erkannt. Steigen Sie in ein Cockpit; falls Sie bereits in einem sitzen, starten Sie die App neu.</value></data>
+  <data name="Diag_Aircraft_Unsupported" xml:space="preserve"><value>{0} wird von der Brücke nicht unterstützt.</value></data>
+  <data name="Diag_NeedsBridge" xml:space="preserve"><value>Nicht geprüft: Starten Sie die Brücke auf der Registerkarte „Dashboard“ und führen Sie die Diagnose erneut aus.</value></data>
+  <data name="Diag_NeedsTraffic" xml:space="preserve"><value>Nicht geprüft: Es kommen keine Daten von DCS an.</value></data>
+  <data name="Diag_Devices" xml:space="preserve"><value>Geräte</value></data>
+  <data name="Diag_Devices_Ok" xml:space="preserve"><value>{0}</value></data>
+  <data name="Diag_Devices_None" xml:space="preserve"><value>Kein Gerät erkannt. Ziehen Sie das USB-Kabel ab, stecken Sie es wieder ein und starten Sie die App neu.</value></data>
 </root>

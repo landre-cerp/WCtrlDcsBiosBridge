@@ -53,6 +53,18 @@ public static class DcsBiosJsonLocationDetector
         return null;
     }
 
+    /// <summary>The DCS folders that exist under Saved Games, with or without DCS-BIOS.</summary>
+    public static IReadOnlyList<string> GetDcsFolders()
+    {
+        var savedGames = GetSavedGamesPath();
+        if (savedGames is null) return [];
+
+        return DcsVariants
+            .Select(variant => Path.Combine(savedGames, variant))
+            .Where(Directory.Exists)
+            .ToList();
+    }
+
     private static string? GetSavedGamesPath()
     {
         try

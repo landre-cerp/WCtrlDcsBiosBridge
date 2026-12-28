@@ -13,6 +13,7 @@ using WCtrlDcsBiosBridge.Common;
 using WCtrlDcsBiosBridge.Config;
 using WCtrlDcsBiosBridge.Devices;
 using WCtrlDcsBiosBridge.Services;
+using WCtrlDcsBiosBridge.Services.Diagnostics;
 using Windows.UI.ViewManagement;
 using WinRT.Interop;
 using WwDevicesDotNet;
@@ -115,6 +116,7 @@ public partial class MainWindow : Window, IDisposable, INotifyPropertyChanged
         StatusControl.Retranslate();
         ConfigPanelControl.Retranslate();
         LogViewerPanelControl.Retranslate();
+        DiagnosticsPanelControl.Retranslate();
         LedMappingPanel.Retranslate();
         OptionsPanel.SetLightingManaged(IsLightingManaged);
 
@@ -742,6 +744,7 @@ public partial class MainWindow : Window, IDisposable, INotifyPropertyChanged
         StatusControl.Retranslate();
         ConfigPanelControl.Retranslate();
         LogViewerPanelControl.Retranslate();
+        DiagnosticsPanelControl.Retranslate();
         LedMappingPanel.Retranslate();
     }
 
@@ -791,6 +794,7 @@ public partial class MainWindow : Window, IDisposable, INotifyPropertyChanged
         SupportedAircraftLink.Text = Strings.Get("SupportedAircraftLink");
         TroubleshootingHeader.Text = Strings.Get("TroubleshootingHeader");
         ViewLogLink.Text = Strings.Get("ViewLogLink");
+        RunDiagnosticsButton.Content = Strings.Get("Diagnostics_Run");
 
         Trouble1Strong.Text = Strings.Get("Trouble1Strong");
         Trouble1Rest.Text = Strings.Get("Trouble1Rest");
@@ -928,4 +932,18 @@ public partial class MainWindow : Window, IDisposable, INotifyPropertyChanged
         await LogViewerPanelControl.ShowAsync();
         LogOverlay.Visibility = Visibility.Collapsed;
     }
+
+    private async void RunDiagnosticsButton_Click(object sender, RoutedEventArgs e)
+    {
+        DiagnosticsOverlay.Visibility = Visibility.Visible;
+        await DiagnosticsPanelControl.ShowAsync(CaptureBridgeSnapshot);
+        DiagnosticsOverlay.Visibility = Visibility.Collapsed;
+    }
+
+    private BridgeSnapshot CaptureBridgeSnapshot() => new(
+        config,
+        IsBridgeLoopActive,
+        _dcsBiosVersion,
+        _lastDcsBiosName,
+        devices.Select(d => d.DisplayName).ToList());
 }

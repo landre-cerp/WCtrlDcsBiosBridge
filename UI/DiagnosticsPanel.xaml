@@ -1,0 +1,54 @@
+<UserControl
+    x:Class="WCtrlDcsBiosBridge.UI.DiagnosticsPanel"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <TextBlock Grid.Row="0"
+                   x:Name="DiagnosticsHeader"
+                   Text="Diagnostic"
+                   FontSize="16"
+                   FontWeight="Bold"
+                   Margin="0,0,0,10"
+                   HorizontalAlignment="Center"/>
+
+        <!-- The one thing to do next, above the detail that led to it. -->
+        <Border Grid.Row="1"
+                BorderBrush="{StaticResource CardBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="6"
+                Padding="10,8"
+                Margin="0,0,0,10">
+            <StackPanel>
+                <TextBlock x:Name="VerdictText" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                <ProgressBar x:Name="Progress" IsIndeterminate="True" Margin="0,8,0,0" Visibility="Collapsed"/>
+            </StackPanel>
+        </Border>
+
+        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+            <StackPanel x:Name="ChecksPanel" Margin="0,0,14,0"/>
+        </ScrollViewer>
+
+        <TextBlock x:Name="StatusText"
+                   Grid.Row="3"
+                   TextWrapping="Wrap"
+                   FontSize="12"
+                   Margin="0,10,0,0"
+                   Visibility="Collapsed"
+                   Foreground="{StaticResource HelpTextForeground}"/>
+
+        <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,15,0,0">
+            <Button x:Name="RunAgainButton" Content="Run again" MinWidth="100" Margin="0,0,10,0" Click="RunAgainButton_Click"/>
+            <Button x:Name="CopyButton" Content="Copy report" MinWidth="100" Margin="0,0,10,0" Click="CopyButton_Click"/>
+            <Button x:Name="CloseButton" Content="Close" MinWidth="100" Click="CloseButton_Click"/>
+        </StackPanel>
+    </Grid>
+</UserControl>
