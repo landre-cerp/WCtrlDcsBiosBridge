@@ -288,7 +288,7 @@ internal abstract class AircraftListener : IDcsBiosListener, IDisposable
     /// </summary>
     /// <param name="descriptorPath"></param>
     /// <param name="maxGlyphHeight"></param>
-    private static string ResolveFontForPanel(string descriptorPath, int maxGlyphHeight)
+    internal static string ResolveFontForPanel(string descriptorPath, int maxGlyphHeight)
     {
         var baseDir = AppContext.BaseDirectory;
         var fallback = Path.Combine(baseDir, descriptorPath);

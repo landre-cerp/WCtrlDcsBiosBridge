@@ -39,6 +39,46 @@ public class DeviceTesterTests
         public bool HasListeners => ControlActivated != null || Disconnected != null;
     }
 
+    /// <summary>A CDU that records the methods called on it.</summary>
+    public class FakeCdu : DispatchProxy
+    {
+        private readonly Screen _screen = new(14, 24);
+        private readonly Leds _leds = new();
+
+        public List<string> Calls { get; } = [];
+        public McduFontFile? Font { get; private set; }
+
+        protected override object? Invoke(MethodInfo? method, object?[]? args)
+        {
+            switch (method!.Name)
+            {
+                case "get_Screen": return _screen;
+                case "get_Leds": return _leds;
+                case "get_MaxGlyphHeight": return 32;
+                case "get_GlyphPixelWidth": return Font?.GlyphFullWidth ?? 0;
+                case nameof(ICdu.UseFont): Font = (McduFontFile)args![0]!; break;
+            }
+
+            if (!method.IsSpecialName) Calls.Add(method.Name);
+            return null;
+        }
+    }
+
+    [Fact]
+    public void Cdu_GetsAFontOnceBeforeItsText()
+    {
+        var cdu = DispatchProxy.Create<ICdu, FakeCdu>();
+        var fake = (FakeCdu)(object)cdu;
+        using var tester = new CduTester(cdu, "PFP");
+
+        tester.LightAll();
+        tester.LightAll();
+
+        Assert.Equal(32, fake.Font?.GlyphHeight);
+        Assert.Single(fake.Calls, nameof(ICdu.UseFont));
+        Assert.True(fake.Calls.IndexOf(nameof(ICdu.UseFont)) < fake.Calls.IndexOf(nameof(ICdu.RefreshDisplay)));
+    }
+
     [Fact]
     public void LightAll_SendsBrightnessDisplayAndLeds()
     {
