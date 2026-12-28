@@ -305,7 +305,7 @@
   <data name="DeviceTest_Run" xml:space="preserve"><value>Geräte testen</value></data>
   <data name="DeviceTest_BridgeRunningFormat" xml:space="preserve"><value>Die Brücke verwendet die Geräte. Deaktivieren Sie zum Testen „{0}“ im Tab Konfiguration, starten Sie die App neu und testen Sie, bevor Sie die Brücke starten.</value></data>
   <data name="DeviceTest_Header" xml:space="preserve"><value>Gerätetest</value></data>
-  <data name="DeviceTest_Instruction" xml:space="preserve"><value>Alle Lampen und Anzeigen sollten leuchten. Prüfen Sie jedes Gerät und drücken Sie dann eine beliebige Taste darauf.</value></data>
+  <data name="DeviceTest_Instruction" xml:space="preserve"><value>Alle Lampen und Anzeigen sollten leuchten. Drücken Sie auf jedem Gerät eine beliebige Taste: Ihr Name sollte hier erscheinen.</value></data>
   <data name="DeviceTest_TimedOut" xml:space="preserve"><value>Die Geräte wurden nach 60 Sekunden ausgeschaltet.</value></data>
   <data name="DeviceTest_LightAgain" xml:space="preserve"><value>Erneut einschalten</value></data>
   <data name="DeviceTest_Identify" xml:space="preserve"><value>Identifizieren</value></data>
@@ -315,7 +315,4 @@
   <data name="DeviceTest_Unplugged" xml:space="preserve"><value>Getrennt</value></data>
   <data name="DeviceTest_NoInput" xml:space="preserve"><value>Noch keine Taste empfangen</value></data>
   <data name="DeviceTest_InputFormat" xml:space="preserve"><value>Taste empfangen: {0}</value></data>
-  <data name="DeviceTest_Question" xml:space="preserve"><value>Leuchtet alles?</value></data>
-  <data name="DeviceTest_Yes" xml:space="preserve"><value>Ja</value></data>
-  <data name="DeviceTest_No" xml:space="preserve"><value>Nein</value></data>
 </root>

@@ -7,15 +7,14 @@ namespace WCtrlDcsBiosBridge.Services.Diagnostics;
 /// <summary>What the test of one device established, for the report.</summary>
 /// <param name="Error">Why nothing could be sent, or null.</param>
 /// <param name="LastInput">The last control used on it, or null when none was.</param>
-/// <param name="SeenLit">What the user answered, or null when they did not.</param>
-internal sealed record DeviceTestResult(string DeviceName, string? Error, string? LastInput, bool? SeenLit);
+internal sealed record DeviceTestResult(string DeviceName, string? Error, string? LastInput);
 
 /// <summary>
 /// Lights everything on one device and reports the controls used on it.
 /// </summary>
 /// <remarks>
-/// Not throwing proves little: the CDU driver swallows write errors. That is why the test
-/// also asks the user what they see, and to press a key.
+/// Not throwing proves little: the CDU driver swallows write errors. The proof is what
+/// the user sees on the device, and the controls they use showing up in the panel.
 /// The methods write to USB and block, so call them off the UI thread. They may be called
 /// from any thread; the device is only written to by one at a time.
 /// </remarks>

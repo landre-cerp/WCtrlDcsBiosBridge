@@ -43,8 +43,7 @@ internal static class DiagnosticReport
         {
             var sent = test.Error is { } error ? $"failed ({error})" : "sent";
             var input = test.LastInput ?? "none";
-            var seen = test.SeenLit switch { true => "yes", false => "NO", _ => "not answered" };
-            report.AppendLine($"  {test.DeviceName}: lights {sent}, seen lit: {seen}, last input: {input}");
+            report.AppendLine($"  {test.DeviceName}: lights {sent}, last input: {input}");
         }
 
         report.AppendLine();

@@ -305,7 +305,7 @@
   <data name="DeviceTest_Run" xml:space="preserve"><value>Test devices</value></data>
   <data name="DeviceTest_BridgeRunningFormat" xml:space="preserve"><value>The bridge is using the devices. To test them, turn off “{0}” in the Configuration tab, restart the app, and test before starting the bridge.</value></data>
   <data name="DeviceTest_Header" xml:space="preserve"><value>Device test</value></data>
-  <data name="DeviceTest_Instruction" xml:space="preserve"><value>Every light and display should be on. Check each device, then press any key on it.</value></data>
+  <data name="DeviceTest_Instruction" xml:space="preserve"><value>Every light and display should be on. Press any key on each device: its name should appear here.</value></data>
   <data name="DeviceTest_TimedOut" xml:space="preserve"><value>The devices were turned off after 60 seconds.</value></data>
   <data name="DeviceTest_LightAgain" xml:space="preserve"><value>Light up again</value></data>
   <data name="DeviceTest_Identify" xml:space="preserve"><value>Identify</value></data>
@@ -315,7 +315,4 @@
   <data name="DeviceTest_Unplugged" xml:space="preserve"><value>Unplugged</value></data>
   <data name="DeviceTest_NoInput" xml:space="preserve"><value>No key received yet</value></data>
   <data name="DeviceTest_InputFormat" xml:space="preserve"><value>Key received: {0}</value></data>
-  <data name="DeviceTest_Question" xml:space="preserve"><value>Is everything lit?</value></data>
-  <data name="DeviceTest_Yes" xml:space="preserve"><value>Yes</value></data>
-  <data name="DeviceTest_No" xml:space="preserve"><value>No</value></data>
 </root>

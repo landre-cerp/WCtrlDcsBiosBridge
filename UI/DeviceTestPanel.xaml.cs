@@ -109,7 +109,6 @@ public sealed partial class DeviceTestPanel : UserControl
 
         private string? _error;
         private string? _lastInput;
-        private bool? _seenLit;
         private bool _unplugged;
 
         public Row(DeviceTester tester, Microsoft.UI.Dispatching.DispatcherQueue dispatcher)
@@ -136,7 +135,7 @@ public sealed partial class DeviceTestPanel : UserControl
 
         public FrameworkElement Element { get; }
 
-        public DeviceTestResult Result => new(_tester.DeviceName, _error, _lastInput, _seenLit);
+        public DeviceTestResult Result => new(_tester.DeviceName, _error, _lastInput);
 
         public void LightAll() => _ = SendAsync(_tester.LightAll);
 
@@ -199,39 +198,20 @@ public sealed partial class DeviceTestPanel : UserControl
             header.Children.Add(name);
             header.Children.Add(identify);
 
-            var question = Detail();
-            question.Text = Strings.Get("DeviceTest_Question");
-            question.VerticalAlignment = VerticalAlignment.Center;
-            question.Margin = new Thickness(0, 0, 12, 0);
-
-            var answers = new StackPanel { Orientation = Orientation.Horizontal };
-            answers.Children.Add(question);
-            answers.Children.Add(Answer("DeviceTest_Yes", true));
-            answers.Children.Add(Answer("DeviceTest_No", false));
-
             var content = new StackPanel();
             content.Children.Add(header);
             content.Children.Add(_sent);
             content.Children.Add(_input);
-            content.Children.Add(answers);
 
             return new Border
             {
                 BorderBrush = (Brush)Application.Current.Resources["CardBorderBrush"],
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(6),
-                Padding = new Thickness(10, 6, 10, 4),
+                Padding = new Thickness(10, 6, 10, 8),
                 Margin = new Thickness(0, 0, 0, 8),
                 Child = content
             };
-        }
-
-        private RadioButton Answer(string key, bool lit)
-        {
-            // Grouped by their parent panel, so each device has its own pair.
-            var button = new RadioButton { Content = Strings.Get(key), FontSize = 12, MinWidth = 64 };
-            button.Checked += (_, _) => _seenLit = lit;
-            return button;
         }
 
         private static TextBlock Detail() => new()

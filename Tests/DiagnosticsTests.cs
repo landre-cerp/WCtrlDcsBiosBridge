@@ -176,12 +176,12 @@ public class DiagnosticsTests
         var report = DiagnosticReport.Build("1.0", "Windows", DateTime.UnixEpoch,
             DiagnosticEvaluator.Evaluate(Healthy()),
             (key, args) => key + " " + string.Join(" ", args),
-            [new DeviceTestResult("MCDU", null, "LineSelectLeft1", false), new DeviceTestResult("PAP-3", "gone", null, null)],
+            [new DeviceTestResult("MCDU", null, "LineSelectLeft1"), new DeviceTestResult("PAP-3", "gone", null)],
             "2026-01-01 00:00:00.0|ERROR|x at c:/users/Jane Doe/app/log.txt");
 
         Assert.DoesNotContain("Jane", report);
-        Assert.Contains("MCDU: lights sent, seen lit: NO, last input: LineSelectLeft1", report);
-        Assert.Contains("PAP-3: lights failed (gone), seen lit: not answered, last input: none", report);
+        Assert.Contains("MCDU: lights sent, last input: LineSelectLeft1", report);
+        Assert.Contains("PAP-3: lights failed (gone), last input: none", report);
         Assert.Contains(@"C:\Users\<user>\Saved Games\DCS", report);
         Assert.Contains("c:/users/<user>/app/log.txt", report);
     }
