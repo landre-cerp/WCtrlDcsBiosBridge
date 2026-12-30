@@ -2,6 +2,7 @@ using WCtrlDcsBiosBridge.Devices.Frontpanels;
 using WwDevicesDotNet;
 using WwDevicesDotNet.Winctrl.Agp32;
 using WwDevicesDotNet.Winctrl.FcuAndEfis;
+using WwDevicesDotNet.Winctrl.Icp;
 using WwDevicesDotNet.Winctrl.Pap3;
 using WwDevicesDotNet.Winctrl.Rmp32;
 
@@ -15,7 +16,7 @@ internal static class DeviceTestPattern
     private static readonly Colour[] FillColours =
         [Colour.White, Colour.Green, Colour.Cyan, Colour.Amber, Colour.Magenta, Colour.Yellow, Colour.Red];
 
-    /// <summary>The LED family of a panel, or null for one without LEDs or displays (PDC-3).</summary>
+    /// <summary>The LED family of a panel, or null for one without LEDs (PDC-3, ICP).</summary>
     public static LedDeviceFamily? FamilyOf(IFrontpanel panel) => panel switch
     {
         FcuEfisDevice => LedDeviceFamily.FcuEfis,
@@ -24,6 +25,16 @@ internal static class DeviceTestPattern
         Rmp32Device => LedDeviceFamily.Rmp32,
         _ => null
     };
+
+    public static IFrontpanelState? DisplayOf(IFrontpanel panel) =>
+        panel is IcpDevice ? IcpDisplay() : DisplayFor(FamilyOf(panel));
+
+    public static IcpState IcpDisplay()
+    {
+        var state = new IcpState();
+        Array.Fill(state.Lines, new string('8', IcpState.ColumnCount));
+        return state;
+    }
 
     public static IFrontpanelState? DisplayFor(LedDeviceFamily? family) => family switch
     {

@@ -107,6 +107,23 @@ internal partial class F16C_Listener : AircraftListener
         RegisterUInt("AP_ROLL_SW", autopilot.SetRoll);
 
         RegisterRadioPanel();
+        RegisterDataEntryDisplay();
+    }
+
+    private void RegisterDataEntryDisplay()
+    {
+        var ded = new DataEntryDisplayState();
+        FlightDeck.DataEntryDisplay = ded;
+
+        for (var i = 0; i < DataEntryDisplayState.LineCount; i++)
+        {
+            var line = i;
+            RegisterStr($"DED_L{line + 1}", v => ded.Lines[line] = v);
+            RegisterStr($"DED_L{line + 1}_FORMAT", v => ded.Formats[line] = v);
+        }
+
+        RegisterLight("PRI_DATA_DISPLAY_BRT_KNB", (ctrl, v) => ded.Brightness = (byte)(v * 255 / ctrl.MaxValue));
+        RegisterLight("PRI_CONSOLES_BRT_KNB", (ctrl, v) => ded.KeyBrightness = (byte)(v * 255 / ctrl.MaxValue));
     }
 
     private void RegisterMach()

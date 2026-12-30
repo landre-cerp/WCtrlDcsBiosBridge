@@ -122,6 +122,12 @@ internal class FlightDeckState
     /// </summary>
     public RadioPanelState? RadioPanel { get; set; }
 
+    /// <summary>
+    /// The data entry display, for the ICP. Null when the aircraft has none; the screen then
+    /// stays blank.
+    /// </summary>
+    public DataEntryDisplayState? DataEntryDisplay { get; set; }
+
     /// <summary>Airspeed in knots.</summary>
     public int? Speed { get; set; }
 

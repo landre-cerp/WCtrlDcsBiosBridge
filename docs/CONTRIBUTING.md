@@ -146,7 +146,7 @@ internal class F14_Listener : AircraftListener
         });
     }
 
-    // Wire frontpanel outputs (FCU/EFIS, PAP3, PDC3, AGP32, RMP32). Always runs, even
+    // Wire frontpanel outputs (FCU/EFIS, PAP3, PDC3, AGP32, RMP32, ICP). Always runs, even
     // with no CDU, because a frontpanel-only setup still needs the data.
     // Write semantic values into FlightDeck; renderers show what they can.
     protected override void RegisterFrontpanelControls()
@@ -315,6 +315,7 @@ Populate these in `RegisterFrontpanelControls()`. Renderers read whatever proper
 | `ClockChrono` | `string?` | Chronograph as `"MMSS"` (e.g. `"0145"` = 1 min 45 s). |
 | `ClockElapsedTime` | `string?` | Elapsed time as `"HHMM"` (e.g. `"0012"` = 12 min). |
 | `RadioPanel` | `RadioPanelState?` | Active/standby frequencies and key handling for the RMP32 (see the UH-1H and the F-14B). |
+| `DataEntryDisplay` | `DataEntryDisplayState?` | The five lines of the F-16C's DED, their formats and brightness, shown on the ICP. |
 | `ConsoleBrightness` | `byte?` | Cockpit console backlight, 0–255. |
 | `SegmentBrightnessPercent` | `int` | 7-segment display brightness, 0–100 (default 100). |
 
