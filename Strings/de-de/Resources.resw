@@ -207,6 +207,7 @@
   <data name="TurnOffBacklightsOption" xml:space="preserve"><value>Hintergrundbeleuchtung ausschalten (Helligkeit → 0 %)</value></data>
   <data name="TurnOffMarkersOption" xml:space="preserve"><value>Markierungen ausschalten (LEDs)</value></data>
   <data name="DisabledWhileInUseA10CBadge" xml:space="preserve"><value>Während der Nutzung deaktiviert</value></data>
+  <data name="DisabledWhileInUseAJS37Badge" xml:space="preserve"><value>Während der Nutzung deaktiviert</value></data>
   <data name="DisabledWhileInUseFA18CBadge" xml:space="preserve"><value>Während der Nutzung deaktiviert</value></data>
   <data name="DisabledWhileInUseF14Badge" xml:space="preserve"><value>Während der Nutzung deaktiviert</value></data>
   <data name="DisabledWhileInUseF16CBadge" xml:space="preserve"><value>Während der Nutzung deaktiviert</value></data>
@@ -218,6 +219,8 @@
   <data name="EnablePerfPagesOption" xml:space="preserve"><value>Leistungsseiten aktivieren</value></data>
   <data name="AlignCduBottomOption" xml:space="preserve"><value>CDU-Anzeige unten ausrichten</value></data>
   <data name="DisplayCmsOption" xml:space="preserve"><value>CMS auf dem CDU anzeigen</value></data>
+  <data name="DisplayWeaponSelectorsOption" xml:space="preserve"><value>Waffen- und Abstandswahlschalter auf dem CDU anzeigen</value></data>
+  <data name="DisplayMasterModeOption" xml:space="preserve"><value>Hauptmodus auf dem CDU anzeigen</value></data>
   <data name="IfeiPageNavHeader" xml:space="preserve"><value>IFEI-Seitennavigationstasten</value></data>
   <data name="ShowIfeiKeyLabel" xml:space="preserve"><value>Taste IFEI anzeigen:</value></data>
   <data name="ShowUfcKeyLabel" xml:space="preserve"><value>Taste UFC anzeigen:</value></data>

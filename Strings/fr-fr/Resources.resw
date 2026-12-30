@@ -207,6 +207,7 @@
   <data name="TurnOffBacklightsOption" xml:space="preserve"><value>Éteindre les rétroéclairages (luminosité → 0 %)</value></data>
   <data name="TurnOffMarkersOption" xml:space="preserve"><value>Éteindre les marqueurs (LED)</value></data>
   <data name="DisabledWhileInUseA10CBadge" xml:space="preserve"><value>Désactivé pendant l'utilisation</value></data>
+  <data name="DisabledWhileInUseAJS37Badge" xml:space="preserve"><value>Désactivé pendant l'utilisation</value></data>
   <data name="DisabledWhileInUseFA18CBadge" xml:space="preserve"><value>Désactivé pendant l'utilisation</value></data>
   <data name="DisabledWhileInUseF14Badge" xml:space="preserve"><value>Désactivé pendant l'utilisation</value></data>
   <data name="DisabledWhileInUseF16CBadge" xml:space="preserve"><value>Désactivé pendant l'utilisation</value></data>
@@ -218,6 +219,8 @@
   <data name="EnablePerfPagesOption" xml:space="preserve"><value>Activer les pages de performance</value></data>
   <data name="AlignCduBottomOption" xml:space="preserve"><value>Aligner l'affichage CDU en bas</value></data>
   <data name="DisplayCmsOption" xml:space="preserve"><value>Afficher le CMS sur le CDU</value></data>
+  <data name="DisplayWeaponSelectorsOption" xml:space="preserve"><value>Afficher les sélecteurs d'arme et d'intervalle sur le CDU</value></data>
+  <data name="DisplayMasterModeOption" xml:space="preserve"><value>Afficher le mode principal sur le CDU</value></data>
   <data name="IfeiPageNavHeader" xml:space="preserve"><value>Touches de navigation des pages IFEI</value></data>
   <data name="ShowIfeiKeyLabel" xml:space="preserve"><value>Touche Afficher IFEI :</value></data>
   <data name="ShowUfcKeyLabel" xml:space="preserve"><value>Touche Afficher UFC :</value></data>

@@ -80,6 +80,12 @@
     <None Update="Resources\f14bu-font-21x32.json">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>
+    <None Update="Resources\ajs37-font-23x31.json">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </None>
+    <None Update="Resources\ajs37-font-23x32.json">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </None>
     <None Update="Resources\c130j-cni-pages.json">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>
