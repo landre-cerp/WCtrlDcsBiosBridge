@@ -76,7 +76,7 @@ UHF, FM1, FM2 or HF.
 On the **A-10C**, **AH-64D**, **F-14B**, **F-14B(U)** and **UH-1H**, SEL is lit while the squelch of
 the radio shown is on. The UH-1H's VHF AM never lights it: DCS-BIOS has no squelch switch for that radio.
 
-The PDC-3 and the ICP have no LEDs of their own and are not listed.
+The PDC-3, the ICP and the UFC 2 have no LEDs of their own and are not listed.
 
 The editor lists the MCDU and the PFPs together, under **MCDU / PFP**; the lamps only a PFP
 carries are tagged *(PFP)*.
