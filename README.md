@@ -31,6 +31,7 @@ At least one of these devices.
 - Winctrl PAP3 (or PAP3Mag )
 - Winctrl AGP32 Metal
 - Winctrl RMP32 (L, R or C configuration)
+- Winctrl ViperAce ICP (F-16C data entry display)
 
 
 ## Supported Aircraft
@@ -107,6 +108,11 @@ The only manual choice left is the **seat** for a dual-seat aircraft (AH-64D, CH
 - In case of flickering with SimAppPro running, check the
 
 <img width="50%" alt="image" src="https://github.com/user-attachments/assets/1cc6f86f-8fc8-457e-a9fb-11191fcd966d" />
+
+### ICP Screen Frozen or Garbled
+
+Close SimAppPro completely, including its icon near the clock, then unplug the ICP and plug it back in.
+SimAppPro also draws the F-16C's DED on the ICP, and the two programs cannot share the screen.
 
 ### Logs
 

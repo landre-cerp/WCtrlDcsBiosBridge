@@ -92,6 +92,17 @@ public class DeviceTesterTests
     }
 
     [Fact]
+    public void PanelWithADisplayButNoLeds_GetsItsPattern()
+    {
+        var panel = new FakePanel();
+        using var tester = new FrontpanelTester(panel, "ICP", family: null, DeviceTestPattern.IcpDisplay());
+
+        tester.LightAll();
+
+        Assert.Equal(["255/255/255", "display"], panel.Calls);
+    }
+
+    [Fact]
     public void PanelWithoutLedsOrDisplay_OnlyGetsBrightness()
     {
         var panel = new FakePanel();

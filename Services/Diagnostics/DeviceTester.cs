@@ -41,7 +41,8 @@ internal abstract class DeviceTester : IDisposable
 
     public static DeviceTester For(DeviceInfo device) => device.Cdu is { } cdu
         ? new CduTester(cdu, device.DisplayName)
-        : new FrontpanelTester(device.Frontpanel!, device.DisplayName, DeviceTestPattern.FamilyOf(device.Frontpanel!));
+        : new FrontpanelTester(device.Frontpanel!, device.DisplayName, DeviceTestPattern.FamilyOf(device.Frontpanel!),
+            DeviceTestPattern.DisplayOf(device.Frontpanel!));
 
     public void LightAll() => WhileTesting(() =>
     {
@@ -175,11 +176,13 @@ internal sealed class FrontpanelTester : DeviceTester
 {
     private readonly IFrontpanel _panel;
     private readonly LedDeviceFamily? _family;
+    private readonly IFrontpanelState? _display;
 
-    public FrontpanelTester(IFrontpanel panel, string deviceName, LedDeviceFamily? family) : base(deviceName)
+    public FrontpanelTester(IFrontpanel panel, string deviceName, LedDeviceFamily? family, IFrontpanelState? display = null) : base(deviceName)
     {
         _panel = panel;
         _family = family;
+        _display = display ?? DeviceTestPattern.DisplayFor(family);
         _panel.ControlActivated += OnControlActivated;
         _panel.Disconnected += OnDisconnected;
     }
@@ -190,7 +193,7 @@ internal sealed class FrontpanelTester : DeviceTester
         if (!_panel.IsConnected) throw new InvalidOperationException("Device is not connected.");
 
         SetLights(true);
-        if (DeviceTestPattern.DisplayFor(_family) is { } display) _panel.UpdateDisplay(display);
+        if (_display != null) _panel.UpdateDisplay(_display);
         if (DeviceTestPattern.LedsFor(_family) is { } leds) _panel.UpdateLeds(leds);
     }
 
