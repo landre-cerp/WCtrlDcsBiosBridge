@@ -128,6 +128,12 @@ internal class FlightDeckState
     /// </summary>
     public DataEntryDisplayState? DataEntryDisplay { get; set; }
 
+    /// <summary>
+    /// The up front controller's displays, for the UFC 2. Null when the aircraft has none; the
+    /// displays then stay blank.
+    /// </summary>
+    public UpFrontControllerState? UpFrontController { get; set; }
+
     /// <summary>Airspeed in knots.</summary>
     public int? Speed { get; set; }
 

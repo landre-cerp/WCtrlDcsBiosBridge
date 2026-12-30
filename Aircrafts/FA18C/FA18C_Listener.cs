@@ -75,6 +75,29 @@ internal partial class FA18C_Listener : AircraftListener
 
         RegisterIfeiFrontPanelControls();
         RegisterRadioPanel();
+        RegisterUpFrontController();
+    }
+
+    private void RegisterUpFrontController()
+    {
+        var ufc = new UpFrontControllerState();
+        FlightDeck.UpFrontController = ufc;
+
+        RegisterStr("UFC_SCRATCHPAD_STRING_1_DISPLAY", v => ufc.ScratchpadString1 = v);
+        RegisterStr("UFC_SCRATCHPAD_STRING_2_DISPLAY", v => ufc.ScratchpadString2 = v);
+        RegisterStr("UFC_SCRATCHPAD_NUMBER_DISPLAY", v => ufc.ScratchpadNumber = v);
+        RegisterStr("UFC_COMM1_DISPLAY", v => ufc.Comm1 = v);
+        RegisterStr("UFC_COMM2_DISPLAY", v => ufc.Comm2 = v);
+
+        for (var i = 0; i < UpFrontControllerState.OptionCount; i++)
+        {
+            var option = i;
+            RegisterStr($"UFC_OPTION_DISPLAY_{option + 1}", v => ufc.Options[option] = v);
+            RegisterStr($"UFC_OPTION_CUEING_{option + 1}", v => ufc.Cues[option] = v == ":");
+        }
+
+        RegisterLight("UFC_BRT", (ctrl, v) => ufc.Brightness = (byte)(v * 255 / ctrl.MaxValue));
+        RegisterLight("INST_PNL_DIMMER", (ctrl, v) => ufc.KeyBrightness = (byte)(v * 255 / ctrl.MaxValue));
     }
 
     private void RegisterAltimeter()

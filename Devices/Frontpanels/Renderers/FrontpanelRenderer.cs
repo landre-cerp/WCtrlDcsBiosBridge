@@ -130,6 +130,27 @@ internal abstract class FrontpanelRenderer
         }
     }
 
+    /// <summary>
+    /// Pushes a blank frame to every connected adapter. A panel that fails does not keep the
+    /// others from being blanked.
+    /// </summary>
+    protected void BlankDisplays(IFrontpanelState blank)
+    {
+        foreach (var adapter in adapters)
+        {
+            if (!adapter.IsConnected) continue;
+
+            try
+            {
+                adapter.UpdateDisplay(blank);
+            }
+            catch (Exception ex)
+            {
+                App.Logger.Warn(ex, $"Failed to blank {adapter.DisplayName}");
+            }
+        }
+    }
+
     /// <param name="lcdBacklight">
     /// The display brightness when the cockpit has a knob for this panel alone. It wins over
     /// both the segment brightness and the fallback.

@@ -5,6 +5,7 @@ using WwDevicesDotNet.Winctrl.FcuAndEfis;
 using WwDevicesDotNet.Winctrl.Icp;
 using WwDevicesDotNet.Winctrl.Pap3;
 using WwDevicesDotNet.Winctrl.Rmp32;
+using WwDevicesDotNet.Winctrl.Ufc2;
 
 namespace WCtrlDcsBiosBridge.Services.Diagnostics;
 
@@ -16,7 +17,7 @@ internal static class DeviceTestPattern
     private static readonly Colour[] FillColours =
         [Colour.White, Colour.Green, Colour.Cyan, Colour.Amber, Colour.Magenta, Colour.Yellow, Colour.Red];
 
-    /// <summary>The LED family of a panel, or null for one without LEDs (PDC-3, ICP).</summary>
+    /// <summary>The LED family of a panel, or null for one without LEDs (PDC-3, ICP, UFC 2).</summary>
     public static LedDeviceFamily? FamilyOf(IFrontpanel panel) => panel switch
     {
         FcuEfisDevice => LedDeviceFamily.FcuEfis,
@@ -26,8 +27,31 @@ internal static class DeviceTestPattern
         _ => null
     };
 
-    public static IFrontpanelState? DisplayOf(IFrontpanel panel) =>
-        panel is IcpDevice ? IcpDisplay() : DisplayFor(FamilyOf(panel));
+    public static IFrontpanelState? DisplayOf(IFrontpanel panel) => panel switch
+    {
+        IcpDevice => IcpDisplay(),
+        Ufc2Device => Ufc2Display(),
+        _ => DisplayFor(FamilyOf(panel))
+    };
+
+    public static Ufc2State Ufc2Display() => new()
+    {
+        ScratchpadString1 = "8",
+        ScratchpadString2 = "8",
+        ScratchpadNumber = "8888888",
+        Option1 = "8888",
+        Option2 = "8888",
+        Option3 = "8888",
+        Option4 = "8888",
+        Option5 = "8888",
+        Option1Cued = true,
+        Option2Cued = true,
+        Option3Cued = true,
+        Option4Cued = true,
+        Option5Cued = true,
+        Comm1 = "18",
+        Comm2 = "18"
+    };
 
     public static IcpState IcpDisplay()
     {

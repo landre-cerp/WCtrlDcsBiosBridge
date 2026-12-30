@@ -6,6 +6,7 @@ using WwDevicesDotNet.Winctrl.Icp;
 using WwDevicesDotNet.Winctrl.Pap3;
 using WwDevicesDotNet.Winctrl.Pdc3nm;
 using WwDevicesDotNet.Winctrl.Rmp32;
+using WwDevicesDotNet.Winctrl.Ufc2;
 
 namespace WCtrlDcsBiosBridge.Devices.Frontpanels;
 
@@ -33,6 +34,7 @@ public static class FrontpanelAdapterFactory
             Agp32Device agp32Device => new Agp32Adapter(agp32Device, displayName),
             Rmp32Device rmp32Device => new Rmp32Adapter(rmp32Device, displayName),
             IcpDevice icpDevice => new IcpAdapter(icpDevice, displayName),
+            Ufc2Device ufc2Device => new Ufc2Adapter(ufc2Device, displayName),
             _ => null
         };
     }

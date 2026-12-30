@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using WwDevicesDotNet.Winctrl.Icp;
@@ -35,20 +34,7 @@ internal class IcpRenderer : FrontpanelRenderer
     {
         if (!_mayShowAFrame) return;
 
-        var blank = new IcpState();
-        foreach (var adapter in adapters)
-        {
-            if (!adapter.IsConnected) continue;
-
-            try
-            {
-                adapter.UpdateDisplay(blank);
-            }
-            catch (Exception ex)
-            {
-                App.Logger.Warn(ex, $"Failed to blank {adapter.DisplayName}");
-            }
-        }
+        BlankDisplays(new IcpState());
 
         _mayShowAFrame = false;
         _lastSent = null;

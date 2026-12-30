@@ -53,8 +53,9 @@ public class FrontpanelHub : IDisposable
         CreateRenderer<Pdc3Adapter>(a => new Pdc3Renderer(a, manageLighting));
         CreateRenderer<Rmp32Adapter>(a => new Rmp32Renderer(a, manageLighting));
         CreateRenderer<IcpAdapter>(a => new IcpRenderer(a, manageLighting));
+        CreateRenderer<Ufc2Adapter>(a => new Ufc2Renderer(a, manageLighting));
 
-        var unhandled = _adapters.Where(a => a is not (FcuEfisAdapter or Pap3Adapter or Agp32Adapter or Pdc3Adapter or Rmp32Adapter or IcpAdapter)).ToList();
+        var unhandled = _adapters.Where(a => a is not (FcuEfisAdapter or Pap3Adapter or Agp32Adapter or Pdc3Adapter or Rmp32Adapter or IcpAdapter or Ufc2Adapter)).ToList();
         foreach (var adapter in unhandled)
         {
             App.Logger.Warn($"No renderer for frontpanel adapter type: {adapter.GetType().Name} ({adapter.DisplayName})");
