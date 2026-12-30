@@ -117,16 +117,32 @@ public class IcpRendererTests
         renderer.OnDetach();
 
         Assert.Equal(2, _panel.Frames.Count);
-        Assert.All(_panel.Frames[1].Lines, line => Assert.Equal("", line));
+        Assert.All(_panel.Frames[1].Lines, line => Assert.True(string.IsNullOrEmpty(line)));
     }
 
     [Fact]
-    public void AFailureWhileDetachingIsContained()
+    public void APanelThatFailsToBlankDoesNotStopTheNext()
     {
-        var renderer = Renderer();
+        var failing = new FakeAdapter();
+        var renderer = new IcpRenderer(new[] { failing, _panel }, manageLighting: false);
         renderer.RenderDisplay(_model);
-        _panel.Fails = true;
+        failing.Fails = true;
 
         renderer.OnDetach();
+
+        Assert.Equal(2, _panel.Frames.Count);
+    }
+
+    [Fact]
+    public void DetachingBlanksAPanelReachedBeforeAFailedWrite()
+    {
+        _ded.Lines[0] = "CNI";
+        var renderer = new IcpRenderer(new[] { _panel, new FakeAdapter { Fails = true } }, manageLighting: false);
+        Assert.Throws<IOException>(() => renderer.RenderDisplay(_model));
+
+        renderer.OnDetach();
+
+        Assert.Equal(2, _panel.Frames.Count);
+        Assert.All(_panel.Frames[1].Lines, line => Assert.True(string.IsNullOrEmpty(line)));
     }
 }

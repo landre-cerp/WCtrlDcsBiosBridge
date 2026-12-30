@@ -19,6 +19,9 @@ internal class IcpRenderer : FrontpanelRenderer
 
     private string[]? _lastSent;
 
+    // Set before a frame is sent: a write that fails can still have reached some of the panels.
+    private bool _mayShowAFrame;
+
     public IcpRenderer(IReadOnlyList<IFrontpanelAdapter> adapters, bool manageLighting)
         : base(adapters, manageLighting)
     {
@@ -30,17 +33,24 @@ internal class IcpRenderer : FrontpanelRenderer
     /// </summary>
     public override void OnDetach()
     {
-        if (_lastSent == null) return;
+        if (!_mayShowAFrame) return;
 
-        try
+        var blank = new IcpState();
+        foreach (var adapter in adapters)
         {
-            Send(BlankFrame);
-        }
-        catch (Exception ex)
-        {
-            App.Logger.Warn(ex, "Failed to blank the ICP");
+            if (!adapter.IsConnected) continue;
+
+            try
+            {
+                adapter.UpdateDisplay(blank);
+            }
+            catch (Exception ex)
+            {
+                App.Logger.Warn(ex, $"Failed to blank {adapter.DisplayName}");
+            }
         }
 
+        _mayShowAFrame = false;
         _lastSent = null;
     }
 
@@ -70,6 +80,7 @@ internal class IcpRenderer : FrontpanelRenderer
             _state.Formats[i] = frame[DataEntryDisplayState.LineCount + i];
         }
 
+        _mayShowAFrame = true;
         SendDisplay(_state);
         _lastSent = frame;
     }
