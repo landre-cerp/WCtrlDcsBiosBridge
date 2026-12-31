@@ -20,9 +20,9 @@ public class IcpRendererTests
         public bool IsConnected => true;
         public void UpdateDisplay(IFrontpanelState state)
         {
-            if (Fails) throw new IOException();
             var icp = Assert.IsType<IcpState>(state);
             Frames.Add((icp.Lines.ToArray(), icp.Formats.ToArray()));
+            if (Fails) throw new IOException();   // a failed write can have reached the panel in part
         }
         public void UpdateLeds(IFrontpanelLeds leds) { }
         public void SetBrightness(byte panelBacklight, byte lcdBacklight, byte ledBacklight) =>
@@ -36,7 +36,7 @@ public class IcpRendererTests
 
     public IcpRendererTests() => _model = new FlightDeckState { DataEntryDisplay = _ded };
 
-    private IcpRenderer Renderer(bool manageLighting = true) => new(new[] { _panel }, manageLighting);
+    private IcpRenderer Renderer(bool manageLighting = true) => new(_panel, manageLighting);
 
     [Fact]
     public void ShowsTheLinesAndTheirFormats()
@@ -121,12 +121,11 @@ public class IcpRendererTests
     }
 
     [Fact]
-    public void APanelThatFailsToBlankDoesNotStopTheNext()
+    public void AFailureToBlankIsNotThrown()
     {
-        var failing = new FakeAdapter();
-        var renderer = new IcpRenderer(new[] { failing, _panel }, manageLighting: false);
+        var renderer = Renderer(manageLighting: false);
         renderer.RenderDisplay(_model);
-        failing.Fails = true;
+        _panel.Fails = true;
 
         renderer.OnDetach();
 
@@ -134,11 +133,13 @@ public class IcpRendererTests
     }
 
     [Fact]
-    public void DetachingBlanksAPanelReachedBeforeAFailedWrite()
+    public void DetachingBlanksThePanelAfterAFailedWrite()
     {
         _ded.Lines[0] = "CNI";
-        var renderer = new IcpRenderer(new[] { _panel, new FakeAdapter { Fails = true } }, manageLighting: false);
+        var renderer = Renderer(manageLighting: false);
+        _panel.Fails = true;
         Assert.Throws<IOException>(() => renderer.RenderDisplay(_model));
+        _panel.Fails = false;
 
         renderer.OnDetach();
 

@@ -30,7 +30,7 @@ public class Pap3RendererTests
     private readonly FakeAdapter _adapter = new();
     private readonly Pap3Renderer _renderer;
 
-    public Pap3RendererTests() => _renderer = new Pap3Renderer(new[] { _adapter }, manageLighting: true);
+    public Pap3RendererTests() => _renderer = new Pap3Renderer(_adapter, manageLighting: true);
 
     [Fact]
     public void AnUnchangedFrameIsSentOnce()

@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using WwDevicesDotNet.Winctrl.Pap3;
 using WCtrlDcsBiosBridge.Aircrafts;
 
@@ -13,8 +12,8 @@ internal class Pap3Renderer : FrontpanelRenderer
 
     private readonly Pap3Leds _leds = new();
 
-    public Pap3Renderer(IReadOnlyList<IFrontpanelAdapter> adapters, bool manageLighting)
-        : base(adapters, manageLighting)
+    public Pap3Renderer(IFrontpanelAdapter adapter, bool manageLighting)
+        : base(adapter, manageLighting)
     {
     }
 
@@ -23,18 +22,12 @@ internal class Pap3Renderer : FrontpanelRenderer
     public override void OnAttach(FlightDeckState model)
     {
         _model = model;
-        foreach (var adapter in adapters)
-        {
-            if (adapter is Pap3Adapter panel) panel.ControlActivated += OnControl;
-        }
+        if (adapter is Pap3Adapter panel) panel.ControlActivated += OnControl;
     }
 
     public override void OnDetach()
     {
-        foreach (var adapter in adapters)
-        {
-            if (adapter is Pap3Adapter panel) panel.ControlActivated -= OnControl;
-        }
+        if (adapter is Pap3Adapter panel) panel.ControlActivated -= OnControl;
         _model = null;
     }
 

@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using System.Linq;
 using WwDevicesDotNet.Winctrl.Icp;
 using WCtrlDcsBiosBridge.Aircrafts;
@@ -18,23 +17,23 @@ internal class IcpRenderer : FrontpanelRenderer
 
     private string[]? _lastSent;
 
-    // Set before a frame is sent: a write that fails can still have reached some of the panels.
+    // Set before a frame is sent: a write that fails can still have reached the panel in part.
     private bool _mayShowAFrame;
 
-    public IcpRenderer(IReadOnlyList<IFrontpanelAdapter> adapters, bool manageLighting)
-        : base(adapters, manageLighting)
+    public IcpRenderer(IFrontpanelAdapter adapter, bool manageLighting)
+        : base(adapter, manageLighting)
     {
     }
 
     /// <summary>
-    /// The hub only resets the panels when it manages the lighting. Without that, the last page
+    /// The hub only resets the panel when it manages the lighting. Without that, the last page
     /// would stay on the screen after the mission.
     /// </summary>
     public override void OnDetach()
     {
         if (!_mayShowAFrame) return;
 
-        BlankDisplays(new IcpState());
+        BlankDisplay(new IcpState());
 
         _mayShowAFrame = false;
         _lastSent = null;

@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using WCtrlDcsBiosBridge.Aircrafts;
 
 namespace WCtrlDcsBiosBridge.Devices.Frontpanels.Renderers;
@@ -9,8 +8,8 @@ namespace WCtrlDcsBiosBridge.Devices.Frontpanels.Renderers;
 /// </summary>
 internal class Pdc3Renderer : FrontpanelRenderer
 {
-    public Pdc3Renderer(IReadOnlyList<IFrontpanelAdapter> adapters, bool manageLighting)
-        : base(adapters, manageLighting)
+    public Pdc3Renderer(IFrontpanelAdapter adapter, bool manageLighting)
+        : base(adapter, manageLighting)
     {
     }
 

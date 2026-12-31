@@ -40,6 +40,7 @@ public class BridgeManager : IDisposable
 
     private DCSBIOS? dcsBios;
     private FrontpanelHub? frontpanelHub;
+    private readonly Dictionary<DeviceInfo, IFrontpanelAdapter> _panelAdapters = new();
     private AircraftListener? headlessListener;
     private bool _manageLighting;
     private CloseResetOptions _closeReset = new(true, true);
@@ -109,7 +110,9 @@ public class BridgeManager : IDisposable
             EndWaitingState();
             Contexts = cduDevices.Select(d => new CduDeviceContext(d.Cdu!, _options, _switchWithSeat)).ToList();
 
-            frontpanelHub = BuildFrontpanelHub(_devices, manageLighting: _manageLighting);
+            frontpanelHub = new FrontpanelHub([], _manageLighting);
+            foreach (var device in _devices.Where(d => d.Frontpanel != null))
+                AddFrontpanel(device);
             Logger.Info($"Created {Contexts.Count} CDU context(s); frontpanel hub has {frontpanelHub.Count} device(s)");
 
             if (Contexts.Count == 0 && !frontpanelHub.HasFrontpanels)
@@ -209,7 +212,7 @@ public class BridgeManager : IDisposable
                     ctx.StartBridge();
 
                 _activeDescriptor = descriptor;
-                RefreshFrontpanelSource(forceAttach: true);
+                RefreshFrontpanelSource();
 
                 IsStarted = true;
                 Logger.Info($"Bridge running with {ActiveDeviceCount} device(s)");
@@ -335,6 +338,7 @@ public class BridgeManager : IDisposable
 
             frontpanelHub?.Dispose();
             frontpanelHub = null;
+            _panelAdapters.Clear();
 
             headlessListener?.Dispose();
             headlessListener = null;
@@ -382,13 +386,9 @@ public class BridgeManager : IDisposable
     /// Ensures the frontpanel hub is driven by a valid model source while an aircraft is
     /// active: a CDU listener if any CDU is running, otherwise a headless listener created
     /// for a frontpanel-only setup. No-op while waiting or when there are no frontpanels.
-    /// Call after the hub or the CDU set changes.
+    /// Call after the panel or the CDU set changes.
     /// </summary>
-    /// <param name="forceAttach">
-    /// Re-attach even when the source is unchanged — needed after the hub itself was
-    /// rebuilt (a new hub instance must be (re)attached to start its render loop).
-    /// </param>
-    private void RefreshFrontpanelSource(bool forceAttach = false)
+    private void RefreshFrontpanelSource()
     {
         if (frontpanelHub == null || !frontpanelHub.HasFrontpanels || _activeDescriptor == null)
             return;
@@ -408,7 +408,7 @@ public class BridgeManager : IDisposable
         var changed = !ReferenceEquals(_modelSource, source);
         _modelSource = source;
 
-        if (changed || forceAttach)
+        if (changed)
             frontpanelHub.Attach(source.FlightDeck);
 
         // Once a CDU drives the panels, the headless listener (if any) is redundant.
@@ -434,7 +434,7 @@ public class BridgeManager : IDisposable
     /// </summary>
     /// <returns>
     /// A task that completes once the bridge no longer touches the device: its listener is
-    /// stopped (any render tick in flight has finished) or its frontpanel hub replaced. Only
+    /// stopped (any render tick in flight has finished) or its panel taken off the hub. Only
     /// then may the caller dispose of the device. It also completes if the bridge stops first.
     /// </returns>
     public Task RemoveDevice(DeviceIdentifier deviceId)
@@ -499,7 +499,10 @@ public class BridgeManager : IDisposable
         if (device.Cdu != null)
             AddCduContext(device.Cdu);
         else if (device.Frontpanel != null)
-            RebuildFrontpanelHub();
+        {
+            AddFrontpanel(device);
+            RefreshFrontpanelSource();
+        }
 
         Logger.Info($"Hot-plug add applied: {device.DisplayName}; now {ActiveDeviceCount} device(s)");
     }
@@ -515,7 +518,7 @@ public class BridgeManager : IDisposable
         if (device.Cdu != null)
             RemoveCduContext(device.Cdu);
         else if (device.Frontpanel != null)
-            RebuildFrontpanelHub();
+            RemoveFrontpanel(device);
 
         Logger.Info($"Hot-plug remove applied: {device.DisplayName}; now {ActiveDeviceCount} device(s)");
     }
@@ -588,21 +591,30 @@ public class BridgeManager : IDisposable
         }
     }
 
-    /// <summary>
-    /// Rebuilds the frontpanel hub from the current device set (the hub captures its
-    /// adapter/renderer lists at construction, so a changed frontpanel set needs a new
-    /// hub). Disposing the old hub only stops its render loop — it never touches the USB
-    /// devices — so the swap is safe and leaves CDUs and DCS-BIOS untouched.
-    /// </summary>
-    private void RebuildFrontpanelHub()
+    /// <summary>Hands a panel to the hub, which leaves the panels it already has alone.</summary>
+    private void AddFrontpanel(DeviceInfo device)
     {
-        if (_devices == null) return;
+        var frontpanel = device.Frontpanel!;
+        var adapter = FrontpanelAdapterFactory.CreateAdapter(frontpanel, frontpanel.DeviceId.ToString());
+        if (adapter == null)
+        {
+            Logger.Warn($"Unknown frontpanel type, skipping: {frontpanel.GetType().Name}");
+            return;
+        }
 
-        var oldHub = frontpanelHub;
-        frontpanelHub = BuildFrontpanelHub(_devices, _manageLighting);
-        oldHub?.Dispose();
+        _panelAdapters[device] = adapter;
+        frontpanelHub!.Add(adapter);
+        Logger.Info($"Added frontpanel adapter: {adapter.DisplayName}");
+    }
 
-        RefreshFrontpanelSource(forceAttach: true);
+    private void RemoveFrontpanel(DeviceInfo device)
+    {
+        if (!_panelAdapters.Remove(device, out var adapter)) return;
+
+        frontpanelHub!.Remove(adapter);
+
+        // An empty hub lets go of its model, so the next panel has to attach one again.
+        if (!frontpanelHub.HasFrontpanels) _modelSource = null;
     }
 
     private void InitializeDcsBios(DcsBiosConfig config)
@@ -625,27 +637,6 @@ public class BridgeManager : IDisposable
             Logger.Error(exception);
             throw exception;
         }
-    }
-
-    private static FrontpanelHub BuildFrontpanelHub(List<DeviceInfo> devices, bool manageLighting)
-    {
-        var adapters = new List<IFrontpanelAdapter>();
-
-        foreach (var frontpanel in devices.Where(d => d.Frontpanel != null).Select(d => d.Frontpanel!))
-        {
-            var adapter = FrontpanelAdapterFactory.CreateAdapter(frontpanel, frontpanel.DeviceId.ToString());
-            if (adapter != null)
-            {
-                adapters.Add(adapter);
-                Logger.Info($"Added frontpanel adapter: {adapter.DisplayName}");
-            }
-            else
-            {
-                Logger.Warn($"Unknown frontpanel type, skipping: {frontpanel.GetType().Name}");
-            }
-        }
-
-        return new FrontpanelHub(adapters, manageLighting);
     }
 
     private void DisposeContexts()

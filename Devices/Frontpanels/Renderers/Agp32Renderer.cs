@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using WwDevicesDotNet.Winctrl.Agp32;
 using WCtrlDcsBiosBridge.Aircrafts;
 
@@ -13,8 +12,8 @@ internal class Agp32Renderer : FrontpanelRenderer
 
     private readonly Agp32State.Agp32Leds _leds = new();
 
-    public Agp32Renderer(IReadOnlyList<IFrontpanelAdapter> adapters, bool manageLighting)
-        : base(adapters, manageLighting)
+    public Agp32Renderer(IFrontpanelAdapter adapter, bool manageLighting)
+        : base(adapter, manageLighting)
     {
     }
 

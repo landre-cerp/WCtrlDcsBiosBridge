@@ -10,9 +10,11 @@ using Timer = System.Timers.Timer;
 namespace WCtrlDcsBiosBridge.Devices.Frontpanels;
 
 /// <summary>
-/// Hosts one renderer per connected frontpanel family and periodically renders
+/// Hosts one renderer per connected frontpanel and periodically renders
 /// the attached <see cref="FlightDeckState"/> to all of them. Aircraft listeners
 /// only write semantic values into the model; they never see device types.
+/// Each panel has its own renderer, which remembers what that panel shows, so panels
+/// come and go without the others being touched.
 /// </summary>
 public class FrontpanelHub : IDisposable
 {
@@ -24,8 +26,12 @@ public class FrontpanelHub : IDisposable
     private const double LedIntervalMs = 33;
     private const int DisplayEveryNthTick = 3;
 
-    private readonly List<IFrontpanelAdapter> _adapters;
-    private readonly List<FrontpanelRenderer> _renderers = new();
+    /// <param name="Renderer">Null for a panel no renderer handles: it is only reset.</param>
+    private sealed record Panel(IFrontpanelAdapter Adapter, FrontpanelRenderer? Renderer);
+
+    // Changed only under the render lock.
+    private readonly List<Panel> _panels = new();
+    private readonly Func<IFrontpanelAdapter, FrontpanelRenderer?> _createRenderer;
     private readonly Timer _renderTimer;
     private readonly object _renderLock = new();
 
@@ -37,50 +43,90 @@ public class FrontpanelHub : IDisposable
     /// <summary>
     /// Gets a value indicating whether any frontpanels are connected.
     /// </summary>
-    public bool HasFrontpanels => _adapters.Count > 0;
+    public bool HasFrontpanels => _panels.Count > 0;
 
     /// <summary>
     /// Gets the number of connected frontpanels.
     /// </summary>
-    public int Count => _adapters.Count;
+    public int Count => _panels.Count;
 
     public FrontpanelHub(IEnumerable<IFrontpanelAdapter> adapters, bool manageLighting)
-        : this(adapters, Array.Empty<FrontpanelRenderer>(), manageLighting)
+        : this(adapters, adapter => CreateRenderer(adapter, manageLighting), manageLighting)
     {
-        CreateRenderer<FcuEfisAdapter>(a => new FcuEfisRenderer(a, manageLighting));
-        CreateRenderer<Pap3Adapter>(a => new Pap3Renderer(a, manageLighting));
-        CreateRenderer<Agp32Adapter>(a => new Agp32Renderer(a, manageLighting));
-        CreateRenderer<Pdc3Adapter>(a => new Pdc3Renderer(a, manageLighting));
-        CreateRenderer<Rmp32Adapter>(a => new Rmp32Renderer(a, manageLighting));
-        CreateRenderer<IcpAdapter>(a => new IcpRenderer(a, manageLighting));
-        CreateRenderer<Ufc2Adapter>(a => new Ufc2Renderer(a, manageLighting));
-
-        var unhandled = _adapters.Where(a => a is not (FcuEfisAdapter or Pap3Adapter or Agp32Adapter or Pdc3Adapter or Rmp32Adapter or IcpAdapter or Ufc2Adapter)).ToList();
-        foreach (var adapter in unhandled)
-        {
-            App.Logger.Warn($"No renderer for frontpanel adapter type: {adapter.GetType().Name} ({adapter.DisplayName})");
-        }
     }
 
-    /// <summary>Hosts the given renderers rather than one per family, for tests.</summary>
-    internal FrontpanelHub(IEnumerable<IFrontpanelAdapter> adapters, IEnumerable<FrontpanelRenderer> renderers, bool manageLighting)
+    /// <summary>Creates the renderers with the given function, for tests.</summary>
+    internal FrontpanelHub(IEnumerable<IFrontpanelAdapter> adapters, Func<IFrontpanelAdapter, FrontpanelRenderer?> createRenderer, bool manageLighting)
     {
-        _adapters = new List<IFrontpanelAdapter>(adapters ?? throw new ArgumentNullException(nameof(adapters)));
-        _renderers.AddRange(renderers);
+        ArgumentNullException.ThrowIfNull(adapters);
+
+        _createRenderer = createRenderer;
         _manageLighting = manageLighting;
 
         _renderTimer = new Timer(LedIntervalMs);
         _renderTimer.Elapsed += (_, _) => RenderTick();
+
+        foreach (var adapter in adapters) Add(adapter);
     }
 
-    private void CreateRenderer<TAdapter>(Func<IReadOnlyList<IFrontpanelAdapter>, FrontpanelRenderer> create)
-        where TAdapter : IFrontpanelAdapter
+    private static FrontpanelRenderer? CreateRenderer(IFrontpanelAdapter adapter, bool manageLighting)
     {
-        var familyAdapters = _adapters.Where(a => a is TAdapter).ToList();
-        if (familyAdapters.Count == 0) return;
+        FrontpanelRenderer? renderer = adapter switch
+        {
+            FcuEfisAdapter => new FcuEfisRenderer(adapter, manageLighting),
+            Pap3Adapter => new Pap3Renderer(adapter, manageLighting),
+            Agp32Adapter => new Agp32Renderer(adapter, manageLighting),
+            Pdc3Adapter => new Pdc3Renderer(adapter, manageLighting),
+            Rmp32Adapter => new Rmp32Renderer(adapter, manageLighting),
+            IcpAdapter => new IcpRenderer(adapter, manageLighting),
+            Ufc2Adapter => new Ufc2Renderer(adapter, manageLighting),
+            _ => null
+        };
 
-        _renderers.Add(create(familyAdapters));
-        App.Logger.Info($"Frontpanel renderer created: {typeof(TAdapter).Name} x{familyAdapters.Count}");
+        if (renderer == null)
+            App.Logger.Warn($"No renderer for frontpanel adapter type: {adapter.GetType().Name} ({adapter.DisplayName})");
+        else
+            App.Logger.Info($"Frontpanel renderer created: {adapter.GetType().Name} ({adapter.DisplayName})");
+
+        return renderer;
+    }
+
+    /// <summary>
+    /// Adds a panel. While a model is attached the panel joins the render loop at once, and
+    /// only that panel is initialized.
+    /// </summary>
+    internal void Add(IFrontpanelAdapter adapter)
+    {
+        ArgumentNullException.ThrowIfNull(adapter);
+        var panel = new Panel(adapter, _createRenderer(adapter));
+
+        lock (_renderLock)
+        {
+            if (_disposed) return;
+
+            _panels.Add(panel);
+            if (_model != null) AttachPanel(panel, _model);
+        }
+    }
+
+    /// <summary>
+    /// Removes a panel. Once this returns the hub no longer writes to it, so its device can be
+    /// disposed of. Without any panel left the hub also lets go of the model.
+    /// </summary>
+    internal void Remove(IFrontpanelAdapter adapter)
+    {
+        lock (_renderLock)
+        {
+            var panel = _panels.FirstOrDefault(p => ReferenceEquals(p.Adapter, adapter));
+            if (panel == null) return;
+
+            _panels.Remove(panel);
+            panel.Renderer?.OnDetach();
+
+            if (_panels.Count > 0) return;
+            _renderTimer.Stop();
+            _model = null;
+        }
     }
 
     /// <summary>
@@ -100,7 +146,7 @@ public class FrontpanelHub : IDisposable
         {
             if (_manageLighting)
             {
-                foreach (var adapter in _adapters)
+                foreach (var (adapter, _) in _panels)
                 {
                     try
                     {
@@ -114,7 +160,7 @@ public class FrontpanelHub : IDisposable
             }
 
             _model = null;
-            foreach (var renderer in _renderers) renderer.OnDetach();
+            foreach (var panel in _panels) panel.Renderer?.OnDetach();
         }
     }
 
@@ -130,37 +176,33 @@ public class FrontpanelHub : IDisposable
         lock (_renderLock)
         {
             _model = model;
-            foreach (var renderer in _renderers)
-            {
-                renderer.OnDetach();
-                renderer.OnAttach(model);
-            }
+            foreach (var panel in _panels) AttachPanel(panel, model);
 
-            if (_renderers.Count > 0) InitializeDevices();
+            if (_panels.Count > 0) _renderTimer.Start();
         }
-
-        if (_renderers.Count > 0) _renderTimer.Start();
     }
 
     // Runs under the render lock.
-    private void InitializeDevices()
+    private void AttachPanel(Panel panel, FlightDeckState model)
     {
+        var (adapter, renderer) = panel;
+
+        renderer?.OnDetach();
+        renderer?.OnAttach(model);
+
         // The renderers only send what changed, so anything that blanks the devices behind
         // their back has to tell them, or the panels stay dark until a value happens to move.
-        foreach (var renderer in _renderers) renderer.Invalidate();
+        renderer?.Invalidate();
 
         if (!_manageLighting) return;
-        foreach (var adapter in _adapters)
+        try
         {
-            try
-            {
-                adapter.Reset();
-                adapter.SetBrightness(127, 255, 255); // panel 50%, LCD 100%, LEDs 100%
-            }
-            catch (Exception ex)
-            {
-                App.Logger.Warn(ex, $"Failed to initialize frontpanel {adapter.DisplayName}");
-            }
+            adapter.Reset();
+            adapter.SetBrightness(127, 255, 255); // panel 50%, LCD 100%, LEDs 100%
+        }
+        catch (Exception ex)
+        {
+            App.Logger.Warn(ex, $"Failed to initialize frontpanel {adapter.DisplayName}");
         }
     }
 
@@ -177,8 +219,9 @@ public class FrontpanelHub : IDisposable
             _tick++;
             var withDisplay = _tick % DisplayEveryNthTick == 0;
 
-            foreach (var renderer in _renderers)
+            foreach (var (_, renderer) in _panels)
             {
+                if (renderer == null) continue;
                 try
                 {
                     renderer.RenderLeds(model);
@@ -208,7 +251,7 @@ public class FrontpanelHub : IDisposable
         // Acquire the render lock so we don't race with an in-flight tick.
         lock (_renderLock)
         {
-            foreach (var adapter in _adapters)
+            foreach (var (adapter, _) in _panels)
             {
                 try
                 {
@@ -232,7 +275,6 @@ public class FrontpanelHub : IDisposable
     public void Dispose()
     {
         if (_disposed) return;
-        _disposed = true;
 
         _renderTimer.Stop();
 
@@ -241,11 +283,12 @@ public class FrontpanelHub : IDisposable
         // a removed one can be disposed of safely.
         lock (_renderLock)
         {
+            _disposed = true;
             _model = null;
 
-            // The panels outlive this hub (a rebuild hands them to the next one), so their key
-            // events must be let go of or each key would be handled once per hub ever built.
-            foreach (var renderer in _renderers) renderer.OnDetach();
+            // The panels outlive this hub (the next bridge start hands them to a new one), so
+            // their key events must be let go of or each key would be handled once per hub.
+            foreach (var panel in _panels) panel.Renderer?.OnDetach();
         }
 
         _renderTimer.Dispose();

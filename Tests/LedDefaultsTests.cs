@@ -18,7 +18,7 @@ public class LedDefaultsTests
     /// <summary>Reaches the renderer's protected members the way a real renderer does.</summary>
     private sealed class TestRenderer : FrontpanelRenderer
     {
-        public TestRenderer() : base(new List<IFrontpanelAdapter>(), manageLighting: false) { }
+        public TestRenderer() : base(new FrontpanelHubTests.FakeAdapter(), manageLighting: false) { }
 
         public override void RenderDisplay(FlightDeckState model) { }
 

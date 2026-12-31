@@ -25,7 +25,7 @@ public class Rmp32RendererTests
     private static List<(byte Panel, byte Lcd, byte Led)> Render(FlightDeckState model, bool manageLighting = true)
     {
         var adapter = new FakeAdapter();
-        new Rmp32Renderer(new[] { adapter }, manageLighting).RenderDisplay(model);
+        new Rmp32Renderer(adapter, manageLighting).RenderDisplay(model);
         return adapter.Brightness;
     }
 
