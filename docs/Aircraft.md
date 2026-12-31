@@ -7,7 +7,7 @@ Per-aircraft documentation has moved to the [project wiki](https://github.com/la
 | A-10C | https://github.com/landre-cerp/WCtrlDcsBiosBridge/wiki/A-10C |
 | C-130J | [C-130J-Setup.md](C-130J-Setup.md) — CNI-MU via the live export, lamps via DCS-BIOS |
 | AH-64D | https://github.com/landre-cerp/WCtrlDcsBiosBridge/wiki/AH-64D |
-| AJS-37 | The navigation computer: data panel digits, destination, data selector, IN/UT, master mode, weapon selector and interval |
+| AJS-37 | https://github.com/landre-cerp/WCtrlDcsBiosBridge/wiki/AJS-37 |
 | CH-47F | https://github.com/landre-cerp/WCtrlDcsBiosBridge/wiki/CH-47F |
 | F-14B | https://github.com/landre-cerp/WCtrlDcsBiosBridge/wiki/F-14B |
 | F-14B(U) | [F-14BU-Setup.md](F-14BU-Setup.md) — the F-14B's pages plus the CDNU |
