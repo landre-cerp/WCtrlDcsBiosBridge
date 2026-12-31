@@ -53,6 +53,14 @@ internal abstract class FrontpanelRenderer
     }
 
     /// <summary>
+    /// Called after <see cref="OnDetach"/> when no other model replaces the one detached, for a
+    /// panel that would otherwise keep its last frame.
+    /// </summary>
+    public virtual void BlankPanel()
+    {
+    }
+
+    /// <summary>
     /// Forgets what was last sent, so the next render pushes everything again. Call after the
     /// panel has been reset behind the renderer's back: it is dark, while the caches below
     /// still describe the frame before the reset, and "unchanged" would keep it dark.

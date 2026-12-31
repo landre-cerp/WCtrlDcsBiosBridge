@@ -10,7 +10,6 @@ public class FrontpanelHubTests
 {
     internal sealed class FakeAdapter : IFrontpanelAdapter
     {
-        public Action? OnReset;
         public List<string> Calls { get; } = [];
 
         public IFrontpanelCapabilities Capabilities => throw new NotSupportedException();
@@ -19,17 +18,14 @@ public class FrontpanelHubTests
         public void UpdateDisplay(IFrontpanelState state) { }
         public void UpdateLeds(IFrontpanelLeds leds) { }
         public void SetBrightness(byte panelBacklight, byte lcdBacklight, byte ledBacklight) => Calls.Add("brightness");
-        public void Reset()
-        {
-            Calls.Add("reset");
-            OnReset?.Invoke();
-        }
+        public void Reset() => Calls.Add("reset");
     }
 
     private sealed class FakeRenderer : FrontpanelRenderer
     {
         public Action? OnInvalidate;
         public int Rendered;
+        public int Blanked;
         public FlightDeckState? Model;
 
         public FakeRenderer() : base(new FakeAdapter(), manageLighting: true) { }
@@ -42,35 +38,44 @@ public class FrontpanelHubTests
 
         public override void OnAttach(FlightDeckState model) => Model = model;
         public override void OnDetach() => Model = null;
+        public override void BlankPanel() => Blanked++;
         public override void RenderDisplay(FlightDeckState model) { }
         public override void RenderLeds(FlightDeckState model) => Rendered++;
     }
 
     /// <summary>
-    /// A CDU plugged in or out attaches another model while the render loop runs. A frame rendered
-    /// after the invalidation and before the reset would be blanked yet remembered as shown.
+    /// A CDU plugged in or out attaches another model while the render loop runs: the panels
+    /// take it over without going dark, and no tick lands halfway through the change.
     /// </summary>
     [Fact]
-    public void NoFrameIsRenderedBetweenTheInvalidationAndTheReset()
+    public void ChangingTheModel_NeitherResetsThePanelsNorRendersHalfway()
     {
         var adapter = new FakeAdapter();
         var renderer = new FakeRenderer();
         using var hub = new FrontpanelHub([adapter], _ => renderer, manageLighting: true);
+        hub.Attach(new FlightDeckState());
 
-        int? renderedAtReset = null;
-        adapter.OnReset = () => renderedAtReset ??= renderer.Rendered;
-
+        var renderedDuringTheChange = -1;
         // From another thread, as the timer does: the lock lets its own thread back in.
         renderer.OnInvalidate = () =>
         {
+            var before = renderer.Rendered;
             var tick = new Thread(hub.RenderTick);
             tick.Start();
             tick.Join();
+            renderedDuringTheChange = renderer.Rendered - before;
         };
 
-        hub.Attach(new FlightDeckState());
+        var next = new FlightDeckState();
+        hub.Attach(next);
 
-        Assert.Equal(0, renderedAtReset);
+        Assert.Equal(0, renderedDuringTheChange);
+        Assert.Same(next, renderer.Model);
+        Assert.DoesNotContain("reset", adapter.Calls);
+        Assert.Equal(0, renderer.Blanked);
+
+        hub.Detach();
+        Assert.Equal(1, renderer.Blanked);
     }
 
     private readonly Dictionary<IFrontpanelAdapter, FakeRenderer> _renderers = new();
@@ -91,7 +96,7 @@ public class FrontpanelHubTests
         hub.Add(added);
 
         Assert.Empty(present.Calls);
-        Assert.Equal(["reset", "brightness"], added.Calls);
+        Assert.Equal(["brightness"], added.Calls);
         Assert.Same(model, _renderers[added].Model);
         Assert.Equal(2, hub.Count);
     }

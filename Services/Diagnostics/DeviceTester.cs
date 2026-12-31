@@ -38,8 +38,8 @@ internal abstract class DeviceTester : IDisposable
     /// <summary>Raised on any thread when the device is unplugged.</summary>
     public event Action? Disconnected;
 
-    public static DeviceTester For(DeviceInfo device) => device.Cdu is { } cdu
-        ? new CduTester(cdu, device.DisplayName)
+    public static DeviceTester For(DeviceSession device) => device is CduSession cdu
+        ? new CduTester(cdu)
         : new FrontpanelTester(device.Frontpanel!, device.DisplayName, DeviceTestPattern.FamilyOf(device.Frontpanel!),
             DeviceTestPattern.DisplayOf(device.Frontpanel!));
 
@@ -113,11 +113,13 @@ internal abstract class DeviceTester : IDisposable
 
 internal sealed class CduTester : DeviceTester
 {
+    private readonly CduSession _session;
     private readonly ICdu _cdu;
 
-    public CduTester(ICdu cdu, string deviceName) : base(deviceName)
+    public CduTester(CduSession session) : base(session.DisplayName)
     {
-        _cdu = cdu;
+        _session = session;
+        _cdu = session.Device;
         _cdu.KeyDown += OnKeyDown;
         _cdu.Disconnected += OnDisconnected;
     }
@@ -125,7 +127,7 @@ internal sealed class CduTester : DeviceTester
     protected override void SendPattern()
     {
         DeviceTestPattern.FillScreen(_cdu.Screen, DeviceName);
-        CduFonts.SendDefaultIfNoneWasSent(_cdu, TimeProvider.System);
+        _session.SendDefaultFontIfNoneWasSent();
         _cdu.Leds.TurnAllOn(true);
         SetLights(true);
         _cdu.RefreshDisplay(skipDuplicateCheck: true);

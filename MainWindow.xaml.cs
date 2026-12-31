@@ -26,7 +26,7 @@ public partial class MainWindow : Window, IDisposable, INotifyPropertyChanged
 
     private DcsBiosConfig config = new();
     private UserOptions userOptions = new();
-    private readonly List<DeviceInfo> devices = new();
+    private readonly List<DeviceSession> devices = new();
 
     private DeviceWatcher? _deviceWatcher;
     private readonly Dictionary<DeviceIdentifier, Border> _deviceCards = new();
@@ -312,7 +312,7 @@ public partial class MainWindow : Window, IDisposable, INotifyPropertyChanged
         }
     }
 
-    private void AddDeviceCard(DeviceInfo deviceInfo)
+    private void AddDeviceCard(DeviceSession deviceInfo)
     {
         var card = CreateDeviceCard(deviceInfo);
         DeviceListPanel.Children.Add(card);
@@ -332,7 +332,7 @@ public partial class MainWindow : Window, IDisposable, INotifyPropertyChanged
     private static readonly SolidColorBrush CardDisconnectedDot = new(Windows.UI.Color.FromArgb(0xFF, 0xE5, 0x39, 0x35));
     private static readonly SolidColorBrush CardDisconnectedBorder = new(Windows.UI.Color.FromArgb(0xFF, 0xB7, 0x1C, 0x1C));
 
-    private Border CreateDeviceCard(DeviceInfo deviceInfo)
+    private Border CreateDeviceCard(DeviceSession deviceInfo)
     {
         var dot = new Ellipse
         {

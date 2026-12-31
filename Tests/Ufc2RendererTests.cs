@@ -115,12 +115,12 @@ public class Ufc2RendererTests
         _ufc.Options[0] = "GRCV";
         _panel.Fails = true;
         var renderer = Renderer(manageLighting: false);
-        renderer.OnDetach();
+        renderer.BlankPanel();
         Assert.Empty(_panel.Frames);
 
         Assert.Throws<IOException>(() => renderer.RenderDisplay(_model));
-        renderer.OnDetach();
-        renderer.OnDetach();
+        renderer.BlankPanel();
+        renderer.BlankPanel();
 
         Assert.Equal(2, _panel.Frames.Count);
         Assert.True(string.IsNullOrEmpty(_panel.Frames[1].Option1));

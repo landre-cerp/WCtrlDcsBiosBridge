@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using WCtrlDcsBiosBridge.Aircrafts;
-using WCtrlDcsBiosBridge.Config;
 using WCtrlDcsBiosBridge.Devices.Frontpanels.Renderers;
 using Timer = System.Timers.Timer;
 
@@ -26,7 +25,7 @@ public class FrontpanelHub : IDisposable
     private const double LedIntervalMs = 33;
     private const int DisplayEveryNthTick = 3;
 
-    /// <param name="Renderer">Null for a panel no renderer handles: it is only reset.</param>
+    /// <param name="Renderer">Null for a panel no renderer handles: only its brightness is set.</param>
     private sealed record Panel(IFrontpanelAdapter Adapter, FrontpanelRenderer? Renderer);
 
     // Changed only under the render lock.
@@ -121,7 +120,7 @@ public class FrontpanelHub : IDisposable
             if (panel == null) return;
 
             _panels.Remove(panel);
-            panel.Renderer?.OnDetach();
+            LetGoOf(panel);
 
             if (_panels.Count > 0) return;
             _renderTimer.Stop();
@@ -139,9 +138,7 @@ public class FrontpanelHub : IDisposable
 
         // Blank the panels so they don't keep showing the previous aircraft's
         // frame (AGP32 clock digits, gear LEDs, etc.) after a module exit or
-        // switch. Same mechanism as ApplyCloseReset — adapter.Reset() per device,
-        // under the render lock, only when we manage lighting — minus the
-        // configured close brightness (the next aircraft re-initializes it).
+        // switch. Only when we manage lighting: a reset also restores full brightness.
         lock (_renderLock)
         {
             if (_manageLighting)
@@ -160,7 +157,7 @@ public class FrontpanelHub : IDisposable
             }
 
             _model = null;
-            foreach (var panel in _panels) panel.Renderer?.OnDetach();
+            foreach (var panel in _panels) LetGoOf(panel);
         }
     }
 
@@ -171,8 +168,8 @@ public class FrontpanelHub : IDisposable
     {
         ArgumentNullException.ThrowIfNull(model);
 
-        // The render loop is already running when a CDU plugged in or out changes the source. A
-        // tick between the invalidation and the reset would cache a frame the reset then blanks.
+        // The render loop is already running when a CDU plugged in or out changes the source, and
+        // the renderers must not see a tick halfway through the change.
         lock (_renderLock)
         {
             _model = model;
@@ -180,6 +177,12 @@ public class FrontpanelHub : IDisposable
 
             if (_panels.Count > 0) _renderTimer.Start();
         }
+    }
+
+    private static void LetGoOf(Panel panel)
+    {
+        panel.Renderer?.OnDetach();
+        panel.Renderer?.BlankPanel();
     }
 
     // Runs under the render lock.
@@ -190,14 +193,14 @@ public class FrontpanelHub : IDisposable
         renderer?.OnDetach();
         renderer?.OnAttach(model);
 
-        // The renderers only send what changed, so anything that blanks the devices behind
-        // their back has to tell them, or the panels stay dark until a value happens to move.
+        // The renderers only send what changed, and the panel may have been blanked since they
+        // last did. Sending everything again also makes a reset needless, so a panel already
+        // showing an aircraft does not go dark when only the source changes.
         renderer?.Invalidate();
 
         if (!_manageLighting) return;
         try
         {
-            adapter.Reset();
             adapter.SetBrightness(127, 255, 255); // panel 50%, LCD 100%, LEDs 100%
         }
         catch (Exception ex)
@@ -239,39 +242,6 @@ public class FrontpanelHub : IDisposable
         }
     }
 
-    /// <summary>
-    /// Stops the render loop and resets all connected frontpanel devices according
-    /// to <paramref name="opts"/>. Call this before <see cref="Dispose"/> when a
-    /// deliberate on-close reset is required.
-    /// </summary>
-    internal void ApplyCloseReset(CloseResetOptions opts)
-    {
-        _renderTimer.Stop();
-
-        // Acquire the render lock so we don't race with an in-flight tick.
-        lock (_renderLock)
-        {
-            foreach (var (adapter, _) in _panels)
-            {
-                try
-                {
-                    // Reset() blanks the display and turns all LEDs off for every
-                    // device family (AGP32, FCU/EFIS, PAP3, CDU); it also restores
-                    // full brightness, which the SetBrightness below overrides with
-                    // the user's configured close-reset value.
-                    adapter.Reset();
-
-                    var b = opts.BrightnessByte;
-                    adapter.SetBrightness(b, b, b);
-                }
-                catch (Exception ex)
-                {
-                    App.Logger.Warn(ex, $"Failed to reset frontpanel {adapter.DisplayName} on close");
-                }
-            }
-        }
-    }
-
     public void Dispose()
     {
         if (_disposed) return;
@@ -288,7 +258,7 @@ public class FrontpanelHub : IDisposable
 
             // The panels outlive this hub (the next bridge start hands them to a new one), so
             // their key events must be let go of or each key would be handled once per hub.
-            foreach (var panel in _panels) panel.Renderer?.OnDetach();
+            foreach (var panel in _panels) LetGoOf(panel);
         }
 
         _renderTimer.Dispose();
