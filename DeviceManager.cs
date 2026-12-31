@@ -1,7 +1,4 @@
-using NLog;
 using WwDevicesDotNet;
-using WCtrlDcsBiosBridge.Common;
-using WCtrlDcsBiosBridge.Config;
 using WCtrlDcsBiosBridge.Devices;
 using WCtrlDcsBiosBridge.Devices.Cdu;
 using WCtrlDcsBiosBridge.Devices.Frontpanels;
@@ -9,121 +6,10 @@ using WCtrlDcsBiosBridge.Devices.Frontpanels;
 namespace WCtrlDcsBiosBridge;
 
 /// <summary>
-/// Manages CDU and FrontPanel device detection and connection
+/// Finds and connects the supported CDUs and front panels. <see cref="DeviceRegistry"/> decides when.
 /// </summary>
 public class DeviceManager
 {
-    private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
-
-    /// <summary>
-    /// Progress info for async device detection
-    /// </summary>
-    public sealed record DeviceDetectionProgress(int Current, int Total, string Message);
-
-    /// <summary>
-    /// Asynchronously detects and connects to all available CDU and FrontPanel devices with progress reporting
-    /// </summary>
-    /// <param name="resetDevices">
-    /// Reset each device to its known-good state after connecting (devices keep their
-    /// state across app restarts). Disable for SimApp Pro users who manage lighting externally.
-    /// </param>
-    public static async Task<List<DeviceSession>> DetectAndConnectDevicesAsync(
-        IProgress<DeviceDetectionProgress>? progress = null,
-        CancellationToken cancellationToken = default,
-        bool resetDevices = true)
-    {
-        var detectedDevices = new List<DeviceSession>();
-        try
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-
-            // Detect CDU devices
-            var cduDeviceIdentifiers = await Task.Run(() => CduFactory.FindLocalDevices().ToList(), cancellationToken).ConfigureAwait(false);
-            
-            // Detect Frontpanel devices
-            var frontpanelDeviceIdentifiers = await Task.Run(() => FrontpanelFactory.FindLocalDevices().ToList(), cancellationToken).ConfigureAwait(false);
-
-            var totalDevices = cduDeviceIdentifiers.Count + frontpanelDeviceIdentifiers.Count;
-            progress?.Report(new DeviceDetectionProgress(0, totalDevices, totalDevices == 0
-                ? Strings.Get("Device_NoDevicesFound")
-                : Strings.Format("Device_FoundDevicesConnectingFormat", totalDevices)));
-
-            int currentIndex = 0;
-
-            // Connect to CDU devices
-            for (int i = 0; i < cduDeviceIdentifiers.Count; i++)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                var deviceId = cduDeviceIdentifiers[i];
-                progress?.Report(new DeviceDetectionProgress(currentIndex, totalDevices, Strings.Format("Device_ConnectingCduFormat", i + 1, cduDeviceIdentifiers.Count)));
-                try
-                {
-                    var session = await ConnectDeviceAsync(deviceId, resetDevices, cancellationToken).ConfigureAwait(false)
-                        ?? throw new InvalidOperationException("Failed to connect to CDU device: ConnectLocal returned null");
-                    detectedDevices.Add(session);
-                    currentIndex++;
-                    progress?.Report(new DeviceDetectionProgress(currentIndex, totalDevices, Strings.Format("Device_ConnectedFormat", session.DisplayName, currentIndex, totalDevices)));
-                }
-                catch (OperationCanceledException)
-                {
-                    // Cancellation is not a per-device failure — let it abort the whole detect.
-                    throw;
-                }
-                catch (Exception ex)
-                {
-                    Logger.Error(ex, $"Failed to connect to CDU device {i + 1}");
-                    progress?.Report(new DeviceDetectionProgress(currentIndex, totalDevices, Strings.Format("Device_FailedConnectCduFormat", i + 1, ex.Message)));
-                    currentIndex++;
-                }
-            }
-
-            // Connect to frontpanel devices
-            for (int i = 0; i < frontpanelDeviceIdentifiers.Count; i++)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                var deviceId = frontpanelDeviceIdentifiers[i];
-                progress?.Report(new DeviceDetectionProgress(currentIndex, totalDevices, Strings.Format("Device_ConnectingFrontpanelFormat", i + 1, frontpanelDeviceIdentifiers.Count)));
-                try
-                {
-                    Logger.Info($"About to connect frontpanel device: {deviceId.Description}");
-                    var session = await ConnectDeviceAsync(deviceId, resetDevices, cancellationToken).ConfigureAwait(false)
-                        ?? throw new InvalidOperationException("Failed to connect to frontpanel device: ConnectLocal returned null");
-                    detectedDevices.Add(session);
-                    currentIndex++;
-                    Logger.Info($"Successfully added frontpanel device: {session.DisplayName}");
-                    progress?.Report(new DeviceDetectionProgress(currentIndex, totalDevices, Strings.Format("Device_ConnectedFormat", session.DisplayName, currentIndex, totalDevices)));
-                }
-                catch (OperationCanceledException)
-                {
-                    // Cancellation is not a per-device failure — let it abort the whole detect.
-                    throw;
-                }
-                catch (Exception ex)
-                {
-                    Logger.Error(ex, $"Failed to connect to frontpanel device {i + 1}: {ex.Message}");
-                    progress?.Report(new DeviceDetectionProgress(currentIndex, totalDevices, Strings.Format("Device_FailedConnectFrontpanelFormat", i + 1, ex.Message)));
-                    currentIndex++;
-                }
-            }
-
-            progress?.Report(new DeviceDetectionProgress(totalDevices, totalDevices, Strings.Format("Device_DetectionCompleteFormat", detectedDevices.Count)));
-        }
-        catch (OperationCanceledException)
-        {
-            // Propagate cancellation so the caller can abort the post-detection pipeline
-            // (UI rebuild, watcher startup, auto-start) instead of treating a cancelled
-            // run as a completed one with a partial device list.
-            progress?.Report(new DeviceDetectionProgress(0, 0, Strings.Get("Status_DetectionCancelled")));
-            throw;
-        }
-        catch (Exception ex)
-        {
-            Logger.Error(ex, "Failed to detect devices");
-            progress?.Report(new DeviceDetectionProgress(0, 0, Strings.Format("Device_DetectionErrorFormat", ex.Message)));
-        }
-        return detectedDevices;
-    }
-
     /// <summary>
     /// Connects to a single device (CDU or frontpanel) identified by <paramref name="deviceId"/>.
     /// Returns the wrapped <see cref="DeviceSession"/>, or <see langword="null"/> if the
@@ -134,34 +20,44 @@ public class DeviceManager
     /// Reset the device to its known-good state after connecting. No font is flashed here:
     /// the CDU session sends one when there is text to draw, and spaces it from the next.
     /// </param>
-    public static async Task<DeviceSession?> ConnectDeviceAsync(
-        DeviceIdentifier deviceId,
-        bool resetDevices = true,
-        CancellationToken cancellationToken = default)
+    public static Task<DeviceSession?> ConnectDeviceAsync(DeviceIdentifier deviceId, bool resetDevices = true) =>
+        Task.Run(() => ConnectDevice(deviceId, resetDevices));
+
+    private static DeviceSession? ConnectDevice(DeviceIdentifier deviceId, bool resetDevices)
     {
         var displayName = GetDeviceName(deviceId);
 
         DeviceSession session;
         if (IsCdu(deviceId))
         {
-            var cdu = await Task.Run(() => CduFactory.ConnectLocal(deviceId), cancellationToken).ConfigureAwait(false);
-            if (cdu == null) return null;
+            if (CduFactory.ConnectLocal(deviceId) is not { } cdu) return null;
             session = new CduSession(cdu, deviceId, displayName);
         }
         else
         {
-            var frontpanel = await Task.Run(() => FrontpanelFactory.ConnectLocal(deviceId), cancellationToken).ConfigureAwait(false);
-            if (frontpanel == null) return null;
+            if (FrontpanelFactory.ConnectLocal(deviceId) is not { } frontpanel) return null;
             session = new FrontpanelSession(frontpanel, deviceId, displayName);
         }
 
-        if (resetDevices) session.Initialise();
+        if (resetDevices)
+        {
+            try
+            {
+                session.Initialise();
+            }
+            catch
+            {
+                // Left open, it would stand in the way of the next attempt.
+                session.Dispose();
+                throw;
+            }
+        }
         return session;
     }
 
     /// <summary>
     /// Returns the identifiers of every supported CDU and frontpanel currently present on
-    /// the local machine. Used by the device watcher to diff arrivals and removals.
+    /// the local machine, CDUs first.
     /// </summary>
     public static IReadOnlyList<DeviceIdentifier> FindLocalSupportedDevices()
     {
@@ -181,38 +77,4 @@ public class DeviceManager
     /// Gets a friendly name for a device
     /// </summary>
     public static string GetDeviceName(DeviceIdentifier deviceId) => deviceId.Description;
-
-    /// <summary>
-    /// Disposes a list of devices safely, applying the close-reset options before
-    /// closing each USB connection. Pass <see langword="null"/> to skip the reset
-    /// (e.g. when lighting management is disabled).
-    /// </summary>
-    internal static void DisposeDevices(IEnumerable<DeviceSession> devices, CloseResetOptions? resetOptions = null)
-    {
-        if (devices == null) return;
-        foreach (var session in devices)
-        {
-            if (resetOptions != null)
-            {
-                try
-                {
-                    session.Close(resetOptions);
-                }
-                catch (Exception ex)
-                {
-                    Logger.Warn(ex, "Error resetting device during dispose");
-                }
-            }
-
-            try
-            {
-                session.Dispose();
-            }
-            catch (Exception ex)
-            {
-                Logger.Warn(ex, "Error disposing device");
-            }
-        }
-    }
 }
-

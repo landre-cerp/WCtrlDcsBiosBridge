@@ -11,6 +11,12 @@ internal sealed class FrontpanelSession : DeviceSession
     /// <summary>Null for a panel the bridge has no adapter for.</summary>
     public IFrontpanelAdapter? Adapter { get; }
 
+    public override event EventHandler Disconnected
+    {
+        add => Frontpanel.Disconnected += value;
+        remove => Frontpanel.Disconnected -= value;
+    }
+
     public FrontpanelSession(IFrontpanel frontpanel, DeviceIdentifier deviceId, string displayName)
         : base(deviceId, displayName)
     {

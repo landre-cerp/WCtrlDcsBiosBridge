@@ -104,15 +104,12 @@
 
   <!-- Status bar messages (MainWindow) -->
   <data name="Status_DetectingDevices" xml:space="preserve"><value>Detecting devices...</value></data>
-  <data name="Status_DetectionCancelled" xml:space="preserve"><value>Device detection cancelled</value></data>
-  <data name="Status_DetectionFailedFormat" xml:space="preserve"><value>Device detection failed: {0}</value></data>
   <data name="Status_ConnectingFormat" xml:space="preserve"><value>Connecting {0}...</value></data>
   <data name="Status_FailedToConnectFormat" xml:space="preserve"><value>Failed to connect {0}</value></data>
   <data name="Status_ConnectedFormat" xml:space="preserve"><value>Connected {0}</value></data>
   <data name="Status_FailedToConnectWithErrorFormat" xml:space="preserve"><value>Failed to connect {0}: {1}</value></data>
   <data name="Status_DisconnectedFormat" xml:space="preserve"><value>Disconnected {0}</value></data>
   <data name="Status_NoDevicesDetected" xml:space="preserve"><value>No devices detected. Please ensure your device is connected.</value></data>
-  <data name="Status_FailedToBuildDeviceUiFormat" xml:space="preserve"><value>Failed to build device UI: {0}</value></data>
   <data name="Status_CannotEditWhileRunning" xml:space="preserve"><value>Cannot edit DCS-BIOS configuration while bridge is running.</value></data>
   <data name="Status_ConfigLoadedReady" xml:space="preserve"><value>Configuration loaded. Ready to start bridge.</value></data>
   <data name="Status_PleaseEditConfig" xml:space="preserve"><value>Please edit DCS-BIOS config</value></data>
@@ -136,15 +133,7 @@
   <data name="Status_NewVersionAvailableFormat" xml:space="preserve"><value>New version available: {0}</value></data>
 
   <!-- Device detection progress (DeviceManager) -->
-  <data name="Device_NoDevicesFound" xml:space="preserve"><value>No devices found</value></data>
-  <data name="Device_FoundDevicesConnectingFormat" xml:space="preserve"><value>Found {0} device(s). Connecting...</value></data>
-  <data name="Device_ConnectingCduFormat" xml:space="preserve"><value>Connecting CDU device {0}/{1}...</value></data>
-  <data name="Device_ConnectedFormat" xml:space="preserve"><value>Connected {0} ({1}/{2})</value></data>
-  <data name="Device_FailedConnectCduFormat" xml:space="preserve"><value>Failed to connect CDU device {0}: {1}</value></data>
-  <data name="Device_ConnectingFrontpanelFormat" xml:space="preserve"><value>Connecting frontpanel device {0}/{1}...</value></data>
-  <data name="Device_FailedConnectFrontpanelFormat" xml:space="preserve"><value>Failed to connect frontpanel device {0}: {1}</value></data>
   <data name="Device_DetectionCompleteFormat" xml:space="preserve"><value>Detection complete. {0} connected.</value></data>
-  <data name="Device_DetectionErrorFormat" xml:space="preserve"><value>Detection error: {0}</value></data>
 
   <!-- ConfigPanel -->
   <data name="ConfigPanelTitle" xml:space="preserve"><value>DCS-BIOS Configuration</value></data>

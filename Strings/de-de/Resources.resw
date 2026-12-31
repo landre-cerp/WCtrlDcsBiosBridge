@@ -104,15 +104,12 @@
 
   <!-- Status bar messages (MainWindow) -->
   <data name="Status_DetectingDevices" xml:space="preserve"><value>Geräte werden erkannt...</value></data>
-  <data name="Status_DetectionCancelled" xml:space="preserve"><value>Geräteerkennung abgebrochen</value></data>
-  <data name="Status_DetectionFailedFormat" xml:space="preserve"><value>Geräteerkennung fehlgeschlagen: {0}</value></data>
   <data name="Status_ConnectingFormat" xml:space="preserve"><value>Verbindung zu {0}...</value></data>
   <data name="Status_FailedToConnectFormat" xml:space="preserve"><value>Verbindung zu {0} fehlgeschlagen</value></data>
   <data name="Status_ConnectedFormat" xml:space="preserve"><value>{0} verbunden</value></data>
   <data name="Status_FailedToConnectWithErrorFormat" xml:space="preserve"><value>Verbindung zu {0} fehlgeschlagen: {1}</value></data>
   <data name="Status_DisconnectedFormat" xml:space="preserve"><value>{0} getrennt</value></data>
   <data name="Status_NoDevicesDetected" xml:space="preserve"><value>Keine Geräte erkannt. Stellen Sie sicher, dass Ihr Gerät verbunden ist.</value></data>
-  <data name="Status_FailedToBuildDeviceUiFormat" xml:space="preserve"><value>Erstellen der Geräteoberfläche fehlgeschlagen: {0}</value></data>
   <data name="Status_CannotEditWhileRunning" xml:space="preserve"><value>DCS-BIOS-Konfiguration kann nicht bearbeitet werden, während die Brücke läuft.</value></data>
   <data name="Status_ConfigLoadedReady" xml:space="preserve"><value>Konfiguration geladen. Bereit, die Brücke zu starten.</value></data>
   <data name="Status_PleaseEditConfig" xml:space="preserve"><value>Bitte DCS-BIOS-Konfiguration bearbeiten</value></data>
@@ -136,15 +133,7 @@
   <data name="Status_NewVersionAvailableFormat" xml:space="preserve"><value>Neue Version verfügbar: {0}</value></data>
 
   <!-- Device detection progress (DeviceManager) -->
-  <data name="Device_NoDevicesFound" xml:space="preserve"><value>Keine Geräte gefunden</value></data>
-  <data name="Device_FoundDevicesConnectingFormat" xml:space="preserve"><value>{0} Gerät(e) gefunden. Verbindung wird hergestellt...</value></data>
-  <data name="Device_ConnectingCduFormat" xml:space="preserve"><value>Verbindung zu CDU-Gerät {0}/{1}...</value></data>
-  <data name="Device_ConnectedFormat" xml:space="preserve"><value>{0} verbunden ({1}/{2})</value></data>
-  <data name="Device_FailedConnectCduFormat" xml:space="preserve"><value>Verbindung zu CDU-Gerät {0} fehlgeschlagen: {1}</value></data>
-  <data name="Device_ConnectingFrontpanelFormat" xml:space="preserve"><value>Verbindung zu Frontpanel-Gerät {0}/{1}...</value></data>
-  <data name="Device_FailedConnectFrontpanelFormat" xml:space="preserve"><value>Verbindung zu Frontpanel-Gerät {0} fehlgeschlagen: {1}</value></data>
   <data name="Device_DetectionCompleteFormat" xml:space="preserve"><value>Erkennung abgeschlossen. {0} verbunden.</value></data>
-  <data name="Device_DetectionErrorFormat" xml:space="preserve"><value>Erkennungsfehler: {0}</value></data>
 
   <!-- ConfigPanel -->
   <data name="ConfigPanelTitle" xml:space="preserve"><value>DCS-BIOS-Konfiguration</value></data>

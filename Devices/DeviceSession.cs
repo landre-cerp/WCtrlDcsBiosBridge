@@ -16,6 +16,9 @@ public abstract class DeviceSession : IDisposable
     public virtual ICdu? Cdu => null;
     public virtual IFrontpanel? Frontpanel => null;
 
+    /// <summary>Raised on any thread when the device leaves the bus, possibly more than once.</summary>
+    public abstract event EventHandler Disconnected;
+
     private protected DeviceSession(DeviceIdentifier deviceId, string displayName)
     {
         DeviceId = deviceId;
