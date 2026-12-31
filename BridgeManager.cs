@@ -104,6 +104,9 @@ public class BridgeManager : IDisposable
 
             _switchWithSeat = cduDevices.Count <= 1;
 
+            // Left set when an earlier run stopped while waiting: the new contexts would be
+            // taken to show the screen already.
+            EndWaitingState();
             Contexts = cduDevices.Select(d => new CduDeviceContext(d.Cdu!, _options, _switchWithSeat)).ToList();
 
             frontpanelHub = BuildFrontpanelHub(_devices, manageLighting: _manageLighting);
