@@ -40,6 +40,7 @@ internal partial class F16C_Listener
     private int    _qnhD3;
     private int    _clockH;
     private int    _clockMin;
+    private int    _clockSec;
     private int    _elapsedMin;
     private int    _elapsedSec;
 
@@ -171,31 +172,6 @@ internal partial class F16C_Listener
         RegisterUInt("LIGHT_AFT_FUEL_LOW", v =>
         {
             _fuelLow = v == 1;
-            RenderNav();
-        });
-
-        RegisterUInt("CLOCK_CURRTIME_H", v =>
-        {
-            int hour12 = (int)Math.Floor(v * 12.0 / 65536.0) % 12;
-            _clockH = hour12 == 0 ? 12 : hour12;
-            RenderNav();
-        });
-
-        RegisterUInt("CLOCK_CURRTIME_MS", v =>
-        {
-            _clockMin = (int)Math.Floor(v * 60.0 / 65536.0);
-            RenderNav();
-        });
-
-        RegisterUInt("CLOCK_ELAPSED_TIME_M", v =>
-        {
-            _elapsedMin = (int)Math.Floor(v * 60.0 / 65536.0);
-            RenderNav();
-        });
-
-        RegisterUInt("CLOCK_ELAPSED_TIME_SEC", v =>
-        {
-            _elapsedSec = (int)Math.Floor(v * 60.0 / 65536.0);
             RenderNav();
         });
 
