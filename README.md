@@ -15,7 +15,7 @@ This desktop application bridges DCS World with some of the WinCtrl hardware, en
 
 1. **Install DCS-BIOS** (see detailed instructions below)
 2. **Download using the [release](https://github.com/landre-cerp/WCtrlDcsBiosBridge/releases) assets / zip file. and extract** this application to your preferred folder
-3. **Connect** your WinCtrl CDU ( before starting bridge )
+3. **Connect** your WinCtrl devices. You can plug and unplug them at any time, even while the bridge is running
 4. Configure the DCS-BIOS json folder (auto-detected in most cases)
 5. **Run** the application
 6. **Launch DCS** and load your aircraft — the bridge detects it automatically and starts
@@ -33,16 +33,17 @@ At least one of these devices.
 - Winctrl RMP32 (L, R or C configuration)
 - Winctrl ViperAce ICP (F-16C data entry display)
 - Winctrl CarrierAce UFC 2 (F/A-18C up front controller)
+- Winctrl PDC-3N (backlight only)
 
 
 ## Supported Aircraft
 
-[A-10C](https://github.com/landre-cerp/WCtrlDcsBiosBridge/wiki/A-10C) | [AH-64D](https://github.com/landre-cerp/WCtrlDcsBiosBridge/wiki/AH-64D) | AJS-37 | [C-130J](https://github.com/landre-cerp/WCtrlDcsBiosBridge/wiki/C-130J) | [CH-47F](https://github.com/landre-cerp/WCtrlDcsBiosBridge/wiki/CH-47F) | [F-14B](https://github.com/landre-cerp/WCtrlDcsBiosBridge/wiki/F-14B) | [F-14B(U)](https://github.com/landre-cerp/WCtrlDcsBiosBridge/wiki/F-14BU) | [F-15E](https://github.com/landre-cerp/WCtrlDcsBiosBridge/wiki/F-15E) | [F-16C](https://github.com/landre-cerp/WCtrlDcsBiosBridge/wiki/F-16C) | [F/A-18C](https://github.com/landre-cerp/WCtrlDcsBiosBridge/wiki/FA-18C) | [M-2000C](https://github.com/landre-cerp/WCtrlDcsBiosBridge/wiki/M-2000C) | [OH-58D](https://github.com/landre-cerp/WCtrlDcsBiosBridge/wiki/OH-58D) | [UH-1H](https://github.com/landre-cerp/WCtrlDcsBiosBridge/wiki/UH-1H)
+[A-10C](https://github.com/landre-cerp/WCtrlDcsBiosBridge/wiki/A-10C) | [AH-64D](https://github.com/landre-cerp/WCtrlDcsBiosBridge/wiki/AH-64D) | [AJS-37](https://github.com/landre-cerp/WCtrlDcsBiosBridge/wiki/AJS-37) | [C-130J](https://github.com/landre-cerp/WCtrlDcsBiosBridge/wiki/C-130J) | [CH-47F](https://github.com/landre-cerp/WCtrlDcsBiosBridge/wiki/CH-47F) | [F-14B](https://github.com/landre-cerp/WCtrlDcsBiosBridge/wiki/F-14B) | [F-14B(U)](https://github.com/landre-cerp/WCtrlDcsBiosBridge/wiki/F-14BU) | [F-15E](https://github.com/landre-cerp/WCtrlDcsBiosBridge/wiki/F-15E) | [F-16C](https://github.com/landre-cerp/WCtrlDcsBiosBridge/wiki/F-16C) | [F/A-18C](https://github.com/landre-cerp/WCtrlDcsBiosBridge/wiki/FA-18C) | [M-2000C](https://github.com/landre-cerp/WCtrlDcsBiosBridge/wiki/M-2000C) | [OH-58D](https://github.com/landre-cerp/WCtrlDcsBiosBridge/wiki/OH-58D) | [UH-1H](https://github.com/landre-cerp/WCtrlDcsBiosBridge/wiki/UH-1H)
 
 Each aircraft's wiki page describes its CDU pages, front panels and LEDs. The [wiki home page](https://github.com/landre-cerp/WCtrlDcsBiosBridge/wiki) compares
 them in one table. You can also bind the LEDs yourself: see [LED mapping](docs/LED-Mapping.md).
 
-Contributions: Smreki F15E , Mustang038 M200C, F16C Poussedebamboo, F18 Iefi pages Martin Javorek
+Contributions: Smreki F15E , Mustang038 M200C, F16C Poussedebamboo, F18 Iefi pages Martin Javorek, AJS37 jeickmann
 
 ## Installation
 
