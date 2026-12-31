@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using WwDevicesDotNet.Winctrl.Rmp32;
 using WCtrlDcsBiosBridge.Aircrafts;
 
@@ -18,26 +17,20 @@ internal class Rmp32Renderer : FrontpanelRenderer
 
     private RadioPanelState? _panel;
 
-    public Rmp32Renderer(IReadOnlyList<IFrontpanelAdapter> adapters, bool manageLighting)
-        : base(adapters, manageLighting)
+    public Rmp32Renderer(IFrontpanelAdapter adapter, bool manageLighting)
+        : base(adapter, manageLighting)
     {
     }
 
     public override void OnAttach(FlightDeckState model)
     {
         _panel = model.RadioPanel;
-        foreach (var adapter in adapters)
-        {
-            if (adapter is Rmp32Adapter rmp) rmp.ControlActivated += OnControl;
-        }
+        if (adapter is Rmp32Adapter rmp) rmp.ControlActivated += OnControl;
     }
 
     public override void OnDetach()
     {
-        foreach (var adapter in adapters)
-        {
-            if (adapter is Rmp32Adapter rmp) rmp.ControlActivated -= OnControl;
-        }
+        if (adapter is Rmp32Adapter rmp) rmp.ControlActivated -= OnControl;
         _panel = null;
     }
 

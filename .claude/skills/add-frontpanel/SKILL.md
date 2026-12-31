@@ -17,7 +17,7 @@ RMP32 is the most recent complete example. Search for `Rmp32` to see every place
 1. `Devices/Frontpanels/<Name>Adapter.cs`
 2. `FrontpanelAdapterFactory.cs`: the `switch`. A missing case returns null.
 3. `Renderers/<Name>Renderer.cs`, deriving from `FrontpanelRenderer`
-4. `FrontpanelHub.cs`, **two places**: `CreateRenderer<...>` and the `unhandled` type pattern
+4. `FrontpanelHub.cs`: the `CreateRenderer` switch. A missing case leaves the panel without a renderer, with a warning in the log.
 5. If it has LEDs:
    - `LedDeviceFamily` in `LedCatalog.cs`, a descriptor list, and the `For` switch
    - `FamilyLabel` in `UI/LedMappingPanel.xaml.cs`

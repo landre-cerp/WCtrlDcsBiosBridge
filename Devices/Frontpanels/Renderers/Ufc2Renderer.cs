@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using WwDevicesDotNet.Winctrl.Ufc2;
 using WCtrlDcsBiosBridge.Aircrafts;
 
@@ -14,23 +13,23 @@ internal class Ufc2Renderer : FrontpanelRenderer
 
     private string? _lastSent;
 
-    // Set before a frame is sent: a write that fails can still have reached some of the panels.
+    // Set before a frame is sent: a write that fails can still have reached the panel in part.
     private bool _mayShowAFrame;
 
-    public Ufc2Renderer(IReadOnlyList<IFrontpanelAdapter> adapters, bool manageLighting)
-        : base(adapters, manageLighting)
+    public Ufc2Renderer(IFrontpanelAdapter adapter, bool manageLighting)
+        : base(adapter, manageLighting)
     {
     }
 
     /// <summary>
-    /// The hub only resets the panels when it manages the lighting. Without that, the last
+    /// The hub only resets the panel when it manages the lighting. Without that, the last
     /// frame would stay on the displays after the mission.
     /// </summary>
     public override void OnDetach()
     {
         if (!_mayShowAFrame) return;
 
-        BlankDisplays(new Ufc2State());
+        BlankDisplay(new Ufc2State());
         _mayShowAFrame = false;
         _lastSent = null;
     }

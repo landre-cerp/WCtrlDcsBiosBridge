@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using WwDevicesDotNet.Winctrl.FcuAndEfis;
 using WCtrlDcsBiosBridge.Aircrafts;
 
@@ -16,8 +15,8 @@ internal class FcuEfisRenderer : FrontpanelRenderer
     };
     private readonly FcuEfisLeds _leds = new();
 
-    public FcuEfisRenderer(IReadOnlyList<IFrontpanelAdapter> adapters, bool manageLighting)
-        : base(adapters, manageLighting)
+    public FcuEfisRenderer(IFrontpanelAdapter adapter, bool manageLighting)
+        : base(adapter, manageLighting)
     {
     }
 
@@ -26,18 +25,12 @@ internal class FcuEfisRenderer : FrontpanelRenderer
     public override void OnAttach(FlightDeckState model)
     {
         _model = model;
-        foreach (var adapter in adapters)
-        {
-            if (adapter is FcuEfisAdapter panel) panel.ControlActivated += OnControl;
-        }
+        if (adapter is FcuEfisAdapter panel) panel.ControlActivated += OnControl;
     }
 
     public override void OnDetach()
     {
-        foreach (var adapter in adapters)
-        {
-            if (adapter is FcuEfisAdapter panel) panel.ControlActivated -= OnControl;
-        }
+        if (adapter is FcuEfisAdapter panel) panel.ControlActivated -= OnControl;
         _model = null;
     }
 

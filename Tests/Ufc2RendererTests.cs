@@ -20,8 +20,8 @@ public class Ufc2RendererTests
         public bool IsConnected => true;
         public void UpdateDisplay(IFrontpanelState state)
         {
-            if (Fails) throw new IOException();
             Frames.Add(Assert.IsType<Ufc2State>(state));
+            if (Fails) throw new IOException();   // a failed write can have reached the panel in part
         }
         public void UpdateLeds(IFrontpanelLeds leds) { }
         public void SetBrightness(byte panelBacklight, byte lcdBacklight, byte ledBacklight) =>
@@ -35,7 +35,7 @@ public class Ufc2RendererTests
 
     public Ufc2RendererTests() => _model = new FlightDeckState { UpFrontController = _ufc };
 
-    private Ufc2Renderer Renderer(bool manageLighting = true) => new(new[] { _panel }, manageLighting);
+    private Ufc2Renderer Renderer(bool manageLighting = true) => new(_panel, manageLighting);
 
     [Fact]
     public void ShowsEachFieldInItsPlace()
@@ -110,11 +110,11 @@ public class Ufc2RendererTests
     }
 
     [Fact]
-    public void DetachingBlanksEveryPanelOnceDespiteAFailure()
+    public void DetachingBlanksThePanelOnceDespiteFailures()
     {
         _ufc.Options[0] = "GRCV";
-        var failing = new FakeAdapter { Fails = true };
-        var renderer = new Ufc2Renderer(new[] { _panel, failing }, manageLighting: false);
+        _panel.Fails = true;
+        var renderer = Renderer(manageLighting: false);
         renderer.OnDetach();
         Assert.Empty(_panel.Frames);
 

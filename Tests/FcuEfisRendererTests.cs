@@ -29,7 +29,7 @@ public class FcuEfisRendererTests
     public void TheDotsShowWhatTheAutopilotModeHolds(bool heading, bool altitude)
     {
         var adapter = new FakeAdapter();
-        var renderer = new FcuEfisRenderer(new[] { adapter }, manageLighting: false);
+        var renderer = new FcuEfisRenderer(adapter, manageLighting: false);
 
         renderer.RenderDisplay(new FlightDeckState { HeadingHold = heading, AltitudeHold = altitude });
 
@@ -42,7 +42,7 @@ public class FcuEfisRendererTests
     public void AFlightPathAngleReplacesTheVerticalSpeed()
     {
         var adapter = new FakeAdapter();
-        var renderer = new FcuEfisRenderer(new[] { adapter }, manageLighting: false);
+        var renderer = new FcuEfisRenderer(adapter, manageLighting: false);
         var model = new FlightDeckState { VerticalSpeed = -1200, FlightPathAngle = -68 };
 
         renderer.RenderDisplay(model);
@@ -57,7 +57,7 @@ public class FcuEfisRendererTests
     public void SpdMachSwitchesTheSpeedToMachAndBack()
     {
         var adapter = new FakeAdapter();
-        var renderer = new FcuEfisRenderer(new[] { adapter }, manageLighting: false);
+        var renderer = new FcuEfisRenderer(adapter, manageLighting: false);
         var model = new FlightDeckState { Speed = 250, Mach = 47 };
         renderer.OnAttach(model);
 

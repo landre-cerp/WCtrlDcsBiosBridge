@@ -1,14 +1,13 @@
 using System;
-using System.Collections.Generic;
 using WwDevicesDotNet;
 using WCtrlDcsBiosBridge.Aircrafts;
 
 namespace WCtrlDcsBiosBridge.Devices.Frontpanels.Renderers;
 
 /// <summary>
-/// Translates the semantic <see cref="FlightDeckState"/> to one family of frontpanel
-/// devices. A renderer owns its family's device state/led objects and its lighting
-/// policy; it is created only when at least one adapter of its family is connected.
+/// Translates the semantic <see cref="FlightDeckState"/> to one frontpanel. There is a
+/// renderer class per family, which owns the family's device state/led objects and lighting
+/// policy, and the hub creates one instance per connected panel.
 ///
 /// Displays and LEDs are rendered on separate cadences (see <see cref="FrontpanelHub"/>):
 /// nobody reads an airspeed at 30 Hz, but a flashing caution lamp sampled at 10 Hz comes out
@@ -16,20 +15,20 @@ namespace WCtrlDcsBiosBridge.Devices.Frontpanels.Renderers;
 /// </summary>
 internal abstract class FrontpanelRenderer
 {
-    protected readonly IReadOnlyList<IFrontpanelAdapter> adapters;
+    protected readonly IFrontpanelAdapter adapter;
     protected readonly bool manageLighting;
 
     private (byte Panel, byte Lcd, byte Led)? _lastBrightness;
     private ulong? _lastLedMask;
 
-    protected FrontpanelRenderer(IReadOnlyList<IFrontpanelAdapter> adapters, bool manageLighting)
+    protected FrontpanelRenderer(IFrontpanelAdapter adapter, bool manageLighting)
     {
-        this.adapters = adapters ?? throw new ArgumentNullException(nameof(adapters));
+        this.adapter = adapter ?? throw new ArgumentNullException(nameof(adapter));
         this.manageLighting = manageLighting;
     }
 
     /// <summary>
-    /// Pushes the display side of the model to every connected adapter of this family.
+    /// Pushes the display side of the model to the panel.
     /// Called from the hub's render timer (single thread).
     /// </summary>
     public abstract void RenderDisplay(FlightDeckState model);
@@ -55,8 +54,8 @@ internal abstract class FrontpanelRenderer
 
     /// <summary>
     /// Forgets what was last sent, so the next render pushes everything again. Call after the
-    /// devices have been reset behind the renderer's back: they are dark, while the caches
-    /// below still describe the frame before the reset, and "unchanged" would keep them dark.
+    /// panel has been reset behind the renderer's back: it is dark, while the caches below
+    /// still describe the frame before the reset, and "unchanged" would keep it dark.
     /// </summary>
     public virtual void Invalidate()
     {
@@ -110,44 +109,31 @@ internal abstract class FrontpanelRenderer
         return true;
     }
 
-    /// <summary>Pushes a LED frame to every connected adapter of this family.</summary>
+    /// <summary>Pushes a LED frame to the panel, if it is connected.</summary>
     protected void SendLeds(IFrontpanelLeds leds)
     {
-        foreach (var adapter in adapters)
-        {
-            if (!adapter.IsConnected) continue;
-            adapter.UpdateLeds(leds);
-        }
+        if (adapter.IsConnected) adapter.UpdateLeds(leds);
     }
 
-    /// <summary>Pushes a display frame to every connected adapter of this family.</summary>
+    /// <summary>Pushes a display frame to the panel, if it is connected.</summary>
     protected void SendDisplay(IFrontpanelState state)
     {
-        foreach (var adapter in adapters)
-        {
-            if (!adapter.IsConnected) continue;
-            adapter.UpdateDisplay(state);
-        }
+        if (adapter.IsConnected) adapter.UpdateDisplay(state);
     }
 
     /// <summary>
-    /// Pushes a blank frame to every connected adapter. A panel that fails does not keep the
-    /// others from being blanked.
+    /// Pushes a blank frame to the panel. A failure is only logged: it must not keep the hub
+    /// from detaching the other panels.
     /// </summary>
-    protected void BlankDisplays(IFrontpanelState blank)
+    protected void BlankDisplay(IFrontpanelState blank)
     {
-        foreach (var adapter in adapters)
+        try
         {
-            if (!adapter.IsConnected) continue;
-
-            try
-            {
-                adapter.UpdateDisplay(blank);
-            }
-            catch (Exception ex)
-            {
-                App.Logger.Warn(ex, $"Failed to blank {adapter.DisplayName}");
-            }
+            SendDisplay(blank);
+        }
+        catch (Exception ex)
+        {
+            App.Logger.Warn(ex, $"Failed to blank {adapter.DisplayName}");
         }
     }
 
@@ -179,7 +165,7 @@ internal abstract class FrontpanelRenderer
     }
 
     /// <summary>
-    /// Sends brightness to the family's adapters, but only when it changed
+    /// Sends brightness to the panel, but only when it changed
     /// (SetBrightness is several HID commands per call). No-op when lighting
     /// management is disabled (SimAppPro users).
     /// </summary>
@@ -191,10 +177,6 @@ internal abstract class FrontpanelRenderer
         if (_lastBrightness == target) return;
         _lastBrightness = target;
 
-        foreach (var adapter in adapters)
-        {
-            if (!adapter.IsConnected) continue;
-            adapter.SetBrightness(panelBacklight, lcdBacklight, ledBacklight);
-        }
+        if (adapter.IsConnected) adapter.SetBrightness(panelBacklight, lcdBacklight, ledBacklight);
     }
 }
