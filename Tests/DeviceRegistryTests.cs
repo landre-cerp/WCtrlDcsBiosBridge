@@ -216,12 +216,13 @@ public sealed class DeviceRegistryTests : IDisposable
         await _registry.StartAsync();
         var hanging = (FakeSession)_registry.Devices[0];
         var other = (FakeSession)_registry.Devices[1];
+        _registry.CloseTimeout = TimeSpan.FromMilliseconds(200);
         using var stuck = hanging.Stuck = new ManualResetEventSlim();
 
         var closing = Task.Run(_registry.Dispose);
         try
         {
-            await closing.WaitAsync(DeviceRegistry.CloseTimeout * 3);
+            await closing.WaitAsync(TimeSpan.FromSeconds(10));
             Assert.True(other.Closed && other.Disposed);
             Assert.False(hanging.Closed);
         }

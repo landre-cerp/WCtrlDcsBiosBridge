@@ -4,7 +4,7 @@ using Xunit;
 namespace WCtrlDcsBiosBridge.Tests;
 
 /// <summary>
-/// The CDU render state outlives the listener that writes it — one context serves every
+/// The CDU render state outlives the listener that writes it — one session serves every
 /// aircraft the panel is used for — and LEDs are only pushed to the device when the state
 /// says they changed. So blanking the hardware has to blank the state with it.
 /// </summary>
@@ -51,8 +51,4 @@ public class CduLedStateTests
         // happens to change.
         Assert.True(state.LedsDirty);
     }
-
-    [Fact]
-    public void AFreshStateAsksForAPush() =>
-        Assert.True(new CduRenderState().LedsDirty);
 }

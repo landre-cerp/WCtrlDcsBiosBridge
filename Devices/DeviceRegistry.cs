@@ -26,7 +26,7 @@ internal sealed class DeviceRegistry : IDisposable
         [TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(10)];
 
     /// <summary>A device that no longer answers must not keep the app from closing.</summary>
-    internal static readonly TimeSpan CloseTimeout = TimeSpan.FromSeconds(5);
+    internal TimeSpan CloseTimeout { get; set; } = TimeSpan.FromSeconds(5);
 
     private sealed class Entry(DeviceSession session)
     {
