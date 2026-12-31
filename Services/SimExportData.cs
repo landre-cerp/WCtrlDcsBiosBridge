@@ -17,16 +17,19 @@ internal record SimExportData(
     [property: JsonProperty("vs_fpm")]      int?             VerticalSpeedFpm = null);
 
 /// <summary>
-/// The values selected on the C-130J, read off the PFD. Absent when no display shows a PFD; a
-/// null field is a value the PFD does not show. <see cref="Baro"/> is inHg * 100 or whole hPa,
-/// whichever unit the pilot uses.
+/// The values selected on the C-130J, and its times, read off the PFD. Absent when no display
+/// shows a PFD; a null field is a value the PFD does not show. <see cref="Baro"/> is inHg * 100 or
+/// whole hPa, whichever unit the pilot uses. <see cref="Gmt"/> is HHMMSS; <see cref="Stopwatch"/>
+/// is MMSS, or HHMMSS from one hour on.
 /// </summary>
 internal record PanelData(
     [property: JsonProperty("spd")]  int? Speed,
     [property: JsonProperty("alt")]  int? Altitude,
     [property: JsonProperty("hdg")]  int? Heading,
     [property: JsonProperty("crs")]  int? Course,
-    [property: JsonProperty("baro")] int? Baro);
+    [property: JsonProperty("baro")] int? Baro,
+    [property: JsonProperty("gmt")]  string? Gmt = null,
+    [property: JsonProperty("chr")]  string? Stopwatch = null);
 
 internal record EnvironmentData(
     [property: JsonProperty("wind_direction_deg")] int?    WindDirectionDeg,

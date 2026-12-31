@@ -108,6 +108,34 @@ public class C130JPanelTests
     }
 
     [Theory]
+    [InlineData("""{"gmt":"183000"}""", "183000", null, null)]
+    [InlineData("""{"gmt":"183000","chr":"0145"}""", "183000", "0145", null)]
+    [InlineData("""{"gmt":"183000","chr":"011205"}""", "183000", "1205", "0112")]
+    [InlineData("""{"spd":188}""", null, null, null)] // an export script older than the clock
+    public void ShowsThePfdsTimes(string selected, string? clock, string? chrono, string? elapsed)
+    {
+        var (deck, panel) = InFlight();
+
+        panel.SetLiveExport(JsonConvert.DeserializeObject<PanelData>(selected), 0);
+
+        Assert.Equal((clock, chrono, elapsed), (deck.ClockUtcTime, deck.ClockChrono, deck.ClockElapsedTime));
+    }
+
+    [Fact]
+    public void BlanksTheClockOnceTheExportStops()
+    {
+        var (deck, panel) = InFlight();
+        panel.SetGameTime(1000);
+        panel.SetLiveExport(new PanelData(188, 10000, 2, 29, 2992, "183000", "011205"), 0);
+
+        panel.SetGameTime(1301);
+
+        Assert.Null(deck.ClockUtcTime);
+        Assert.Null(deck.ClockChrono);
+        Assert.Null(deck.ClockElapsedTime);
+    }
+
+    [Theory]
     [InlineData(3u, " -6.8", -68)]
     [InlineData(3u, "  2.5", 25)]
     [InlineData(3u, "  0.0", 0)]
