@@ -47,6 +47,21 @@ internal static class F16C_Gauges
     public static int? ToCourse(string text) =>
         int.TryParse(text.Trim(), out var course) && course is >= 0 and <= 360 ? course : null;
 
+    /// <summary>The hour the clock's 12-hour needle is on, 1 to 12.</summary>
+    public static int ToClockHour(uint raw, int maxValue)
+    {
+        var hour = ToDialUnits(raw, maxValue, 12);
+        return hour == 0 ? 12 : hour;
+    }
+
+    /// <summary>
+    /// How far a needle that starts at the top is round its dial, in whole units of
+    /// <paramref name="unitsPerTurn"/>. DCS-BIOS rounds positions down, so a needle exactly on a mark
+    /// arrives just short of it: the added step puts it back on.
+    /// </summary>
+    public static int ToDialUnits(uint raw, int maxValue, int unitsPerTurn) =>
+        (int)((raw + 1L) * unitsPerTurn / maxValue) % unitsPerTurn;
+
     private static int Read((double Position, double Value)[] marks, double position)
     {
         if (position <= marks[0].Position) return (int)marks[0].Value;

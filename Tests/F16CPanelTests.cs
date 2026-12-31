@@ -46,6 +46,28 @@ public class F16CPanelTests
     public void EstimatesTheMachNumberBelowTheDialsStop(int dial, int estimated, int shown) =>
         Assert.Equal(shown, F16C_Gauges.MachBelowTheStop(dial, estimated));
 
+    // DCS-BIOS rounds positions down, so these do too.
+    [Theory]
+    [InlineData(0.0, 12)]
+    [InlineData(1 / 12.0, 1)]
+    [InlineData(5 / 12.0, 5)]
+    [InlineData(5.99 / 12, 5)]
+    [InlineData(11.5 / 12, 11)]
+    [InlineData(1.0, 12)]
+    public void ReadsTheClocksHourNeedle(double position, int hour) =>
+        Assert.Equal(hour, F16C_Gauges.ToClockHour((uint)(position * Max), Max));
+
+    [Theory]
+    [InlineData(60)]
+    [InlineData(3600)]
+    public void ReadsANeedleOnEveryMarkOfItsDial(int unitsPerTurn)
+    {
+        for (var unit = 0; unit < unitsPerTurn; unit++)
+            Assert.Equal(unit, F16C_Gauges.ToDialUnits((uint)((double)unit / unitsPerTurn * Max), Max, unitsPerTurn));
+
+        Assert.Equal(0, F16C_Gauges.ToDialUnits(Max, Max, unitsPerTurn));
+    }
+
     [Theory]
     [InlineData("045", 45)]
     [InlineData("360", 360)]

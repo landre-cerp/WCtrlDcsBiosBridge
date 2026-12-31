@@ -40,8 +40,21 @@ internal partial class F16C_Listener
     private int    _qnhD3;
     private int    _clockH;
     private int    _clockMin;
+    private int    _clockSec;
     private int    _elapsedMin;
     private int    _elapsedSec;
+
+    private void UpdateClock()
+    {
+        FlightDeck.ClockUtcTime = $"{_clockH:D2}{_clockMin:D2}{_clockSec:D2}";
+        RenderNav();
+    }
+
+    private void UpdateChrono()
+    {
+        FlightDeck.ClockChrono = $"{_elapsedMin:D2}{_elapsedSec:D2}";
+        RenderNav();
+    }
 
     private void RegisterNavControls()
     {
@@ -174,29 +187,29 @@ internal partial class F16C_Listener
             RenderNav();
         });
 
-        RegisterUInt("CLOCK_CURRTIME_H", v =>
+        RegisterUInt("CLOCK_CURRTIME_H", (ctrl, v) =>
         {
-            int hour12 = (int)Math.Floor(v * 12.0 / 65536.0) % 12;
-            _clockH = hour12 == 0 ? 12 : hour12;
-            RenderNav();
+            _clockH = F16C_Gauges.ToClockHour(v, ctrl.MaxValue);
+            UpdateClock();
         });
 
-        RegisterUInt("CLOCK_CURRTIME_MS", v =>
+        RegisterUInt("CLOCK_CURRTIME_MS", (ctrl, v) =>
         {
-            _clockMin = (int)Math.Floor(v * 60.0 / 65536.0);
-            RenderNav();
+            // The clock has no seconds hand: the seconds are how far the minute hand is past its mark.
+            (_clockMin, _clockSec) = Math.DivRem(F16C_Gauges.ToDialUnits(v, ctrl.MaxValue, 3600), 60);
+            UpdateClock();
         });
 
-        RegisterUInt("CLOCK_ELAPSED_TIME_M", v =>
+        RegisterUInt("CLOCK_ELAPSED_TIME_M", (ctrl, v) =>
         {
-            _elapsedMin = (int)Math.Floor(v * 60.0 / 65536.0);
-            RenderNav();
+            _elapsedMin = F16C_Gauges.ToDialUnits(v, ctrl.MaxValue, 60);
+            UpdateChrono();
         });
 
-        RegisterUInt("CLOCK_ELAPSED_TIME_SEC", v =>
+        RegisterUInt("CLOCK_ELAPSED_TIME_SEC", (ctrl, v) =>
         {
-            _elapsedSec = (int)Math.Floor(v * 60.0 / 65536.0);
-            RenderNav();
+            _elapsedSec = F16C_Gauges.ToDialUnits(v, ctrl.MaxValue, 60);
+            UpdateChrono();
         });
 
         RegisterStr("EHSI_COURSE", s =>
