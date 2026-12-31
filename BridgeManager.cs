@@ -83,7 +83,7 @@ public class BridgeManager : IDisposable
     /// <summary>
     /// Starts the bridge with the specified devices and configuration
     /// </summary>
-    public async Task StartAsync(List<DeviceSession> devices, UserOptions userOptions, DcsBiosConfig config, CancellationToken cancellationToken = default)
+    public async Task StartAsync(IReadOnlyList<DeviceSession> devices, UserOptions userOptions, DcsBiosConfig config, CancellationToken cancellationToken = default)
     {
         if (IsLoopActive)
             throw new InvalidOperationException("Bridge is already started");

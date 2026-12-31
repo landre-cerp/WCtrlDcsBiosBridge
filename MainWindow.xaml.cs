@@ -26,16 +26,17 @@ public partial class MainWindow : Window, IDisposable, INotifyPropertyChanged
 
     private DcsBiosConfig config = new();
     private UserOptions userOptions = new();
-    private readonly List<DeviceSession> devices = new();
+    private readonly DeviceRegistry _registry;
+    private IReadOnlyList<DeviceSession> devices => _registry.Devices;
 
-    private DeviceWatcher? _deviceWatcher;
+    /// <summary>The last connection failure, kept to be shown once the others are done.</summary>
+    private string? _connectError;
     private readonly Dictionary<DeviceIdentifier, Border> _deviceCards = new();
 
     private bool NeedsConfigEdit => !IsConfigValid();
 
     private bool _disposed = false;
     private BridgeManager? bridgeManager;
-    private CancellationTokenSource? _detectCts;
     private readonly CancellationTokenSource _shutdownCts = new();
     private ThemePreference _currentTheme = ThemePreference.System;
     private LanguagePreference _currentLanguage = LanguagePreference.System;
@@ -87,6 +88,16 @@ public partial class MainWindow : Window, IDisposable, INotifyPropertyChanged
     {
         SetupLogging();
         InitializeComponent();
+        _registry = new DeviceRegistry(
+            closeOptions: () => userOptions.DisableLightingManagement ? null : CloseResetOptions.From(userOptions),
+            post: action => DispatcherQueue.TryEnqueue(() => action()));
+        _registry.Connecting += id => ShowStatus(Strings.Format("Status_ConnectingFormat", id.Description), false);
+        _registry.Added += OnDeviceAdded;
+        _registry.ConnectFailed += OnDeviceConnectFailed;
+        _registry.Removed += OnDeviceRemoved;
+        _registry.Synced += OnDevicesSynced;
+        _registry.Release = ReleaseFromBridgeAsync;
+
         RootGrid.DataContext = this;
 
         var hwnd = WindowNative.GetWindowHandle(this);
@@ -130,7 +141,8 @@ public partial class MainWindow : Window, IDisposable, INotifyPropertyChanged
 
         _uiSettings.ColorValuesChanged += OnSystemPreferenceChanged;
 
-        _ = DetectDevicesAsync();
+        ShowStatus(Strings.Get("Status_DetectingDevices"), false);
+        _ = _registry.StartAsync();
         UpdateState();
         RootGrid.Loaded += MainWindow_Loaded;
         Closed += MainWindow_Closed;
@@ -152,50 +164,6 @@ public partial class MainWindow : Window, IDisposable, INotifyPropertyChanged
 
     private bool IsConfigValid() => !string.IsNullOrWhiteSpace(config.DcsBiosJsonLocation);
 
-    private async Task DetectDevicesAsync()
-    {
-        _detectCts?.Cancel();
-        _detectCts?.Dispose();
-        _detectCts = new CancellationTokenSource();
-
-        // Release the USB handles before re-detecting; reconnecting would otherwise fail.
-        DeviceManager.DisposeDevices(devices,
-            userOptions.DisableLightingManagement ? null : CloseResetOptions.From(userOptions));
-        devices.Clear();
-
-        ShowStatus(Strings.Get("Status_DetectingDevices"), false);
-
-        try
-        {
-            var progress = new Progress<DeviceManager.DeviceDetectionProgress>(p =>
-            {
-                ShowStatus(p.Message, false);
-            });
-            var detected = await DeviceManager.DetectAndConnectDevicesAsync(progress, _detectCts.Token,
-                resetDevices: !userOptions.DisableLightingManagement);
-            devices.AddRange(detected);
-            BuildDeviceUI();
-            UpdateStartButtonState();
-
-            StartDeviceWatcher();
-
-            if (ShouldAutoStart())
-            {
-                Logger.Info("Auto-starting bridge...");
-                await StartBridge();
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            ShowStatus(Strings.Get("Status_DetectionCancelled"), true);
-        }
-        catch (Exception ex)
-        {
-            Logger.Error(ex, "Async device detection failed");
-            ShowStatus(Strings.Format("Status_DetectionFailedFormat", ex.Message), true);
-        }
-    }
-
     private bool CanStartBridge()
     {
         return IsConfigValid() && devices.Count > 0 && !IsBridgeLoopActive;
@@ -210,53 +178,54 @@ public partial class MainWindow : Window, IDisposable, INotifyPropertyChanged
         return false;
     }
 
-    private void StartDeviceWatcher()
+    private void OnDeviceAdded(DeviceSession device)
     {
-        if (_deviceWatcher != null) return;
+        AddDeviceCard(device);
 
-        _deviceWatcher = new DeviceWatcher();
-        _deviceWatcher.DeviceArrived += id => DispatcherQueue.TryEnqueue(() => _ = OnDeviceArrivedAsync(id));
-        _deviceWatcher.DeviceRemoved += id => DispatcherQueue.TryEnqueue(() => _ = OnDeviceRemovedAsync(id));
-        _deviceWatcher.Start();
+        if (bridgeManager?.IsLoopActive == true)
+            bridgeManager.AddDevice(device);
+
+        UpdateStartButtonState();
+        ShowStatus(Strings.Format("Status_ConnectedFormat", device.DisplayName), false);
     }
 
-    private async Task OnDeviceArrivedAsync(DeviceIdentifier deviceId)
+    private void OnDeviceConnectFailed(DeviceIdentifier deviceId, Exception? error)
     {
-        if (devices.Any(d => d.DeviceId.Equals(deviceId)))
-            return;
-
-        ShowStatus(Strings.Format("Status_ConnectingFormat", DeviceManager.GetDeviceName(deviceId)), false);
-        try
-        {
-            var info = await DeviceManager.ConnectDeviceAsync(deviceId,
-                resetDevices: !userOptions.DisableLightingManagement);
-            if (info == null)
-            {
-                ShowStatus(Strings.Format("Status_FailedToConnectFormat", deviceId.Description), true);
-                return;
-            }
-
-            devices.Add(info);
-            AddDeviceCard(info);
-
-            if (bridgeManager?.IsLoopActive == true)
-                bridgeManager.AddDevice(info);
-
-            UpdateStartButtonState();
-            ShowStatus(Strings.Format("Status_ConnectedFormat", info.DisplayName), false);
-
-            if (ShouldAutoStart())
-            {
-                Logger.Info("Auto-starting bridge after device arrival...");
-                await StartBridge();
-            }
-        }
-        catch (Exception ex)
-        {
-            Logger.Error(ex, $"Failed to hot-connect device {deviceId.Description}");
-            ShowStatus(Strings.Format("Status_FailedToConnectWithErrorFormat", deviceId.Description, ex.Message), true);
-        }
+        _connectError = error == null
+            ? Strings.Format("Status_FailedToConnectFormat", deviceId.Description)
+            : Strings.Format("Status_FailedToConnectWithErrorFormat", deviceId.Description, error.Message);
+        ShowStatus(_connectError, true);
     }
+
+    private void OnDeviceRemoved(DeviceSession device)
+    {
+        RemoveDeviceCard(device.DeviceId);
+        UpdateStartButtonState();
+        ShowStatus(Strings.Format("Status_DisconnectedFormat", device.DisplayName), false);
+    }
+
+    /// <summary>
+    /// The bridge starts here rather than on the first device: with several CDUs, it has to
+    /// know them all to tell the seats apart.
+    /// </summary>
+    private void OnDevicesSynced(int added)
+    {
+        if (_connectError != null)
+            ShowStatus(_connectError, true);
+        else if (added > 1)
+            ShowStatus(Strings.Format("Device_DetectionCompleteFormat", devices.Count), false);
+        else if (devices.Count == 0 && _firstSync)
+            ShowStatus(Strings.Get("Status_NoDevicesDetected"), true);
+        _connectError = null;
+        _firstSync = false;
+
+        if (added == 0 || !ShouldAutoStart()) return;
+
+        Logger.Info("Auto-starting bridge...");
+        _ = StartBridge();
+    }
+
+    private bool _firstSync = true;
 
     /// <summary>
     /// How long a removal waits for the bridge to let go of the device before disposing of it
@@ -264,52 +233,18 @@ public partial class MainWindow : Window, IDisposable, INotifyPropertyChanged
     /// </summary>
     private static readonly TimeSpan BridgeReleaseTimeout = TimeSpan.FromSeconds(3);
 
-    private async Task OnDeviceRemovedAsync(DeviceIdentifier deviceId)
+    /// <summary>
+    /// The bridge's listeners and frontpanel hub keep writing to the device until the removal is
+    /// applied on the bridge loop. Disposing of it before that closes the USB stream under a
+    /// render tick still using it.
+    /// </summary>
+    private async Task ReleaseFromBridgeAsync(DeviceSession device)
     {
-        var info = devices.FirstOrDefault(d => d.DeviceId.Equals(deviceId));
-        if (info == null) return;
+        if (bridgeManager?.IsLoopActive != true) return;
 
-        // Out of the list first, so a replug arriving while we wait below is taken as new.
-        devices.Remove(info);
-        RemoveDeviceCard(deviceId);
-        UpdateStartButtonState();
-        ShowStatus(Strings.Format("Status_DisconnectedFormat", info.DisplayName), false);
-
-        // The bridge's listeners and frontpanel hub keep writing to the device until the
-        // removal is applied on the bridge loop. Disposing of it before that closes the USB
-        // stream under a render tick still using it.
-        if (bridgeManager?.IsLoopActive == true)
-        {
-            var released = bridgeManager.RemoveDevice(deviceId);
-            if (await Task.WhenAny(released, Task.Delay(BridgeReleaseTimeout)) != released)
-                Logger.Warn($"Bridge did not release {info.DisplayName} in time; disposing of it anyway");
-        }
-
-        try { info.Dispose(); }
-        catch (Exception ex) { Logger.Warn(ex, "Error disposing removed device"); }
-    }
-
-    private void BuildDeviceUI()
-    {
-        try
-        {
-            DeviceListPanel.Children.Clear();
-            _deviceCards.Clear();
-
-            if (devices.Count == 0)
-            {
-                ShowStatus(Strings.Get("Status_NoDevicesDetected"), true);
-                return;
-            }
-
-            foreach (var deviceInfo in devices)
-                AddDeviceCard(deviceInfo);
-        }
-        catch (Exception ex)
-        {
-            Logger.Error(ex, "Failed to build device UI");
-            ShowStatus(Strings.Format("Status_FailedToBuildDeviceUiFormat", ex.Message), true);
-        }
+        var released = bridgeManager.RemoveDevice(device.DeviceId);
+        if (await Task.WhenAny(released, Task.Delay(BridgeReleaseTimeout)) != released)
+            Logger.Warn($"Bridge did not release {device.DisplayName} in time; disposing of it anyway");
     }
 
     private void AddDeviceCard(DeviceSession deviceInfo)
@@ -373,10 +308,7 @@ public partial class MainWindow : Window, IDisposable, INotifyPropertyChanged
                 card.BorderBrush = CardDisconnectedBorder;
             });
 
-        if (deviceInfo.Cdu != null)
-            deviceInfo.Cdu.Disconnected += OnDisconnected;
-        else if (deviceInfo.Frontpanel != null)
-            deviceInfo.Frontpanel.Disconnected += OnDisconnected;
+        deviceInfo.Disconnected += OnDisconnected;
 
         return card;
     }
@@ -498,9 +430,10 @@ public partial class MainWindow : Window, IDisposable, INotifyPropertyChanged
         if (devices.Count == 0)
         {
             ShowStatus(Strings.Get("Status_NoDevicesFoundRefresh"), true);
-            await DetectDevicesAsync();
+            await _registry.SyncAsync(retryFailed: true);
             UpdateState();
-            if (devices.Count == 0) return;
+            // Auto-start may have beaten us to it.
+            if (devices.Count == 0 || IsBridgeLoopActive) return;
         }
 
         SaveUserSettings();
@@ -832,9 +765,6 @@ public partial class MainWindow : Window, IDisposable, INotifyPropertyChanged
     {
         _shutdownCts.Cancel();
 
-        try { _deviceWatcher?.Dispose(); _deviceWatcher = null; }
-        catch (Exception ex) { Logger.Warn(ex, "Error disposing device watcher during close"); }
-
         // Before the devices are disposed of, and whether or not the app manages lighting: the
         // test lit them, so nobody else will turn them off.
         if (_deviceTestOpen) DeviceTestPanelControl.Abort();
@@ -874,14 +804,8 @@ public partial class MainWindow : Window, IDisposable, INotifyPropertyChanged
         {
             _uiSettings.ColorValuesChanged -= OnSystemPreferenceChanged;
             _shutdownCts.Cancel();
-            _detectCts?.Cancel();
-            _detectCts?.Dispose();
-            _detectCts = null;
-            _deviceWatcher?.Dispose();
-            _deviceWatcher = null;
             bridgeManager?.Dispose();
-            DeviceManager.DisposeDevices(devices,
-                userOptions.DisableLightingManagement ? null : CloseResetOptions.From(userOptions));
+            _registry.Dispose();
             SaveUserSettings();
         }
 

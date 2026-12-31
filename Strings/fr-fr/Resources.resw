@@ -104,15 +104,12 @@
 
   <!-- Status bar messages (MainWindow) -->
   <data name="Status_DetectingDevices" xml:space="preserve"><value>Détection des appareils...</value></data>
-  <data name="Status_DetectionCancelled" xml:space="preserve"><value>Détection des appareils annulée</value></data>
-  <data name="Status_DetectionFailedFormat" xml:space="preserve"><value>Échec de la détection des appareils : {0}</value></data>
   <data name="Status_ConnectingFormat" xml:space="preserve"><value>Connexion à {0}...</value></data>
   <data name="Status_FailedToConnectFormat" xml:space="preserve"><value>Échec de la connexion à {0}</value></data>
   <data name="Status_ConnectedFormat" xml:space="preserve"><value>{0} connecté</value></data>
   <data name="Status_FailedToConnectWithErrorFormat" xml:space="preserve"><value>Échec de la connexion à {0} : {1}</value></data>
   <data name="Status_DisconnectedFormat" xml:space="preserve"><value>{0} déconnecté</value></data>
   <data name="Status_NoDevicesDetected" xml:space="preserve"><value>Aucun appareil détecté. Vérifiez que votre appareil est bien connecté.</value></data>
-  <data name="Status_FailedToBuildDeviceUiFormat" xml:space="preserve"><value>Échec de la construction de l'interface des appareils : {0}</value></data>
   <data name="Status_CannotEditWhileRunning" xml:space="preserve"><value>Impossible de modifier la configuration DCS-BIOS pendant que le pont est actif.</value></data>
   <data name="Status_ConfigLoadedReady" xml:space="preserve"><value>Configuration chargée. Prêt à démarrer le pont.</value></data>
   <data name="Status_PleaseEditConfig" xml:space="preserve"><value>Veuillez modifier la configuration DCS-BIOS</value></data>
@@ -136,15 +133,7 @@
   <data name="Status_NewVersionAvailableFormat" xml:space="preserve"><value>Nouvelle version disponible : {0}</value></data>
 
   <!-- Device detection progress (DeviceManager) -->
-  <data name="Device_NoDevicesFound" xml:space="preserve"><value>Aucun appareil trouvé</value></data>
-  <data name="Device_FoundDevicesConnectingFormat" xml:space="preserve"><value>{0} appareil(s) trouvé(s). Connexion...</value></data>
-  <data name="Device_ConnectingCduFormat" xml:space="preserve"><value>Connexion à l'appareil CDU {0}/{1}...</value></data>
-  <data name="Device_ConnectedFormat" xml:space="preserve"><value>{0} connecté ({1}/{2})</value></data>
-  <data name="Device_FailedConnectCduFormat" xml:space="preserve"><value>Échec de connexion à l'appareil CDU {0} : {1}</value></data>
-  <data name="Device_ConnectingFrontpanelFormat" xml:space="preserve"><value>Connexion à l'appareil frontpanel {0}/{1}...</value></data>
-  <data name="Device_FailedConnectFrontpanelFormat" xml:space="preserve"><value>Échec de connexion à l'appareil frontpanel {0} : {1}</value></data>
   <data name="Device_DetectionCompleteFormat" xml:space="preserve"><value>Détection terminée. {0} connecté(s).</value></data>
-  <data name="Device_DetectionErrorFormat" xml:space="preserve"><value>Erreur de détection : {0}</value></data>
 
   <!-- ConfigPanel -->
   <data name="ConfigPanelTitle" xml:space="preserve"><value>Configuration DCS-BIOS</value></data>

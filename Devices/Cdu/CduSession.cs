@@ -75,6 +75,12 @@ internal sealed class CduSession : DeviceSession
     public override ICdu Cdu => Device;
     public CduRenderState State { get; } = new();
 
+    public override event EventHandler Disconnected
+    {
+        add => Device.Disconnected += value;
+        remove => Device.Disconnected -= value;
+    }
+
     public CduSession(ICdu device, DeviceIdentifier deviceId, string displayName, TimeProvider? time = null)
         : base(deviceId, displayName)
     {
