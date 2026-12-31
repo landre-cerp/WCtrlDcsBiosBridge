@@ -260,6 +260,7 @@ public class BridgeManager : IDisposable
     /// <summary>
     /// Renders the waiting screen on every CDU with the current DCS-BIOS version,
     /// and records the waiting state so a background version update can redraw it.
+    /// The panels are only reset on entering that state, and a screen already up is left alone.
     /// Serialized via <see cref="_waitingScreenLock"/> against the version callback.
     /// </summary>
     private void ShowWaitingScreens(string? unsupportedName)
@@ -268,10 +269,18 @@ public class BridgeManager : IDisposable
 
         lock (_waitingScreenLock)
         {
+            var alreadyWaiting = _isWaiting;
+            if (alreadyWaiting && _waitingUnsupportedName == unsupportedName) return;
+
             _isWaiting = true;
             _waitingUnsupportedName = unsupportedName;
             foreach (var ctx in Contexts)
-                ctx.ShowWaitingScreen(unsupportedName, _dcsBiosVersion);
+            {
+                if (alreadyWaiting)
+                    ctx.UpdateWaitingScreen(unsupportedName, _dcsBiosVersion);
+                else
+                    ctx.ShowWaitingScreen(unsupportedName, _dcsBiosVersion);
+            }
         }
     }
 
@@ -301,7 +310,7 @@ public class BridgeManager : IDisposable
             if (_isWaiting && Contexts != null)
             {
                 foreach (var ctx in Contexts)
-                    ctx.ShowWaitingScreen(_waitingUnsupportedName, _dcsBiosVersion);
+                    ctx.UpdateWaitingScreen(_waitingUnsupportedName, _dcsBiosVersion);
             }
         }
 

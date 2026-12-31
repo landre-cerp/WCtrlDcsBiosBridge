@@ -136,10 +136,23 @@ internal sealed class CduRenderer
         }
     }
 
-    public void Cleanup()
+    /// <summary>
+    /// Blanks the panel. The backlights go off with it only when the app manages them: left to
+    /// the user, nothing here would raise them again.
+    /// </summary>
+    public void Cleanup(bool manageLighting)
     {
         _device.Output.Clear();
-        _device.Cleanup();
+        if (manageLighting)
+        {
+            _device.Cleanup();
+        }
+        else
+        {
+            _device.ClearFramebuffer();
+            _device.Leds.TurnAllOn(false);
+            _device.RefreshLeds();
+        }
         _device.RefreshDisplay();
     }
 }
@@ -150,10 +163,12 @@ internal sealed class AircraftCduContext
     public CduRenderState State { get; } = new();
 
     private readonly CduRenderer _renderer;
+    private readonly bool _manageLighting;
 
-    public AircraftCduContext(ICdu device)
+    public AircraftCduContext(ICdu device, bool manageLighting)
     {
         Device = device;
+        _manageLighting = manageLighting;
         _renderer = new CduRenderer(device);
     }
 
@@ -185,7 +200,7 @@ internal sealed class AircraftCduContext
     {
         lock (State.SyncRoot)
         {
-            _renderer.Cleanup();
+            _renderer.Cleanup(_manageLighting);
             State.ForgetLeds();
         }
     }
