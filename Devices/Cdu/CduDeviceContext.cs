@@ -50,7 +50,7 @@ internal class CduDeviceContext : IDisposable
         Mcdu = mcdu;
         this.options = options;
         this.switchWithSeat = switchWithSeat;
-        cduContext = new AircraftCduContext(mcdu);
+        cduContext = new AircraftCduContext(mcdu, manageLighting: !options.DisableLightingManagement);
     }
 
     /// <summary>
@@ -75,6 +75,15 @@ internal class CduDeviceContext : IDisposable
     public void ShowWaitingScreen(string? unsupportedName = null, string? dcsBiosVersion = null)
     {
         ResetIfLightingManaged();
+        UpdateWaitingScreen(unsupportedName, dcsBiosVersion);
+    }
+
+    /// <summary>
+    /// Redraws the waiting screen with new values, without the reset
+    /// <see cref="ShowWaitingScreen"/> does: the panel is already showing it.
+    /// </summary>
+    public void UpdateWaitingScreen(string? unsupportedName, string? dcsBiosVersion)
+    {
         cduContext.SendDefaultFontIfNoneWasSent();
 
         var version = AppVersionProvider.GetAppVersion();
