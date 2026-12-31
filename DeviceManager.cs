@@ -129,9 +129,9 @@ public class DeviceManager
     /// stream cannot be opened) propagate as exceptions for the caller to handle.
     /// </summary>
     /// <param name="resetDevices">
-    /// Reset the device to its known-good state after connecting. No throwaway font is ever
-    /// flashed here: flashing a menu font now and the aircraft font moments later corrupts
-    /// the device's glyph RAM. The aircraft font flashed by the listener is the single upload.
+    /// Reset the device to its known-good state after connecting. No font is flashed here:
+    /// two fonts moments apart corrupt the device's glyph RAM, and only the CDU context, which
+    /// sends the later ones, can space them out.
     /// </param>
     public static async Task<DeviceInfo?> ConnectDeviceAsync(
         DeviceIdentifier deviceId,
