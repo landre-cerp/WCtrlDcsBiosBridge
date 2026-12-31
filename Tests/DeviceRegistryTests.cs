@@ -12,12 +12,17 @@ public sealed class DeviceRegistryTests : IDisposable
     {
         public bool Closed;
         public bool Disposed;
+        public ManualResetEventSlim? Stuck;
 
         public override event EventHandler? Disconnected;
         public void Disconnect() => Disconnected?.Invoke(this, EventArgs.Empty);
 
         internal override void Initialise() { }
-        internal override void Close(CloseResetOptions? options) => Closed = true;
+        internal override void Close(CloseResetOptions? options) 
+        {
+            Stuck?.Wait();
+            Closed = true;
+        }
         public override void Dispose() => Disposed = true;
     }
 
@@ -202,6 +207,25 @@ public sealed class DeviceRegistryTests : IDisposable
         Assert.All([connected, late], s => Assert.True(s.Closed && s.Disposed));
         Assert.DoesNotContain("+FirstOfficer", _log);
         Assert.Empty(_registry.Devices);
+    }
+
+    [Fact]
+    public async Task Dispose_DoesNotWaitForeverForADeviceThatHangs()
+    {
+        _bus.AddRange([Captain, FirstOfficer]);
+        await _registry.StartAsync();
+        var hanging = (FakeSession)_registry.Devices[0];
+        var other = (FakeSession)_registry.Devices[1];
+        using var stuck = hanging.Stuck = new ManualResetEventSlim();
+
+        var closing = Task.Run(_registry.Dispose);
+        try
+        {
+            await closing.WaitAsync(DeviceRegistry.CloseTimeout * 3);
+            Assert.True(other.Closed && other.Disposed);
+            Assert.False(hanging.Closed);
+        }
+        finally { stuck.Set(); }
     }
 
     [Fact]

@@ -20,24 +20,22 @@ public class DeviceManager
     /// Reset the device to its known-good state after connecting. No font is flashed here:
     /// the CDU session sends one when there is text to draw, and spaces it from the next.
     /// </param>
-    public static async Task<DeviceSession?> ConnectDeviceAsync(
-        DeviceIdentifier deviceId,
-        bool resetDevices = true,
-        CancellationToken cancellationToken = default)
+    public static Task<DeviceSession?> ConnectDeviceAsync(DeviceIdentifier deviceId, bool resetDevices = true) =>
+        Task.Run(() => ConnectDevice(deviceId, resetDevices));
+
+    private static DeviceSession? ConnectDevice(DeviceIdentifier deviceId, bool resetDevices)
     {
         var displayName = GetDeviceName(deviceId);
 
         DeviceSession session;
         if (IsCdu(deviceId))
         {
-            var cdu = await Task.Run(() => CduFactory.ConnectLocal(deviceId), cancellationToken).ConfigureAwait(false);
-            if (cdu == null) return null;
+            if (CduFactory.ConnectLocal(deviceId) is not { } cdu) return null;
             session = new CduSession(cdu, deviceId, displayName);
         }
         else
         {
-            var frontpanel = await Task.Run(() => FrontpanelFactory.ConnectLocal(deviceId), cancellationToken).ConfigureAwait(false);
-            if (frontpanel == null) return null;
+            if (FrontpanelFactory.ConnectLocal(deviceId) is not { } frontpanel) return null;
             session = new FrontpanelSession(frontpanel, deviceId, displayName);
         }
 

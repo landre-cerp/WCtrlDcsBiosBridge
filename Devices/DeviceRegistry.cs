@@ -25,6 +25,9 @@ internal sealed class DeviceRegistry : IDisposable
     internal static readonly IReadOnlyList<TimeSpan> RetryDelays =
         [TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(10)];
 
+    /// <summary>A device that no longer answers must not keep the app from closing.</summary>
+    internal static readonly TimeSpan CloseTimeout = TimeSpan.FromSeconds(5);
+
     private sealed class Entry(DeviceSession session)
     {
         public DeviceSession Session { get; } = session;
@@ -255,7 +258,8 @@ internal sealed class DeviceRegistry : IDisposable
             Logger.Error(ex, $"Failed to release {entry.Session.DisplayName}");
         }
 
-        try { entry.Session.Dispose(); }
+        // Off this thread: it waits for the read in progress to end.
+        try { await Task.Run(entry.Session.Dispose); }
         catch (Exception ex) { Logger.Warn(ex, "Error disposing removed device"); }
     }
 
@@ -290,7 +294,10 @@ internal sealed class DeviceRegistry : IDisposable
         _watcher?.Dispose();
         _disposing.Cancel();
 
-        foreach (var entry in _entries) CloseAndDispose(entry.Session);
+        // Together and off this thread, which only waits so long for them.
+        var closing = _entries.Select(e => Task.Run(() => CloseAndDispose(e.Session))).ToArray();
+        if (!Task.WaitAll(closing, CloseTimeout))
+            Logger.Warn("Some devices did not close in time");
         _entries.Clear();
     }
 }

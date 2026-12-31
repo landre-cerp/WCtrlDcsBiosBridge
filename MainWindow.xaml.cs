@@ -447,6 +447,7 @@ public partial class MainWindow : Window, IDisposable, INotifyPropertyChanged
         {
             bridgeManager = new BridgeManager();
             bridgeManager.DetectedAircraftChanged += OnDetectedAircraftChanged;
+            bridgeManager.Running += OnBridgeRunning;
             bridgeManager.DcsBiosVersionChanged += OnDcsBiosVersionChanged;
             OnPropertyChanged(nameof(IsBridgeRunning));
             OnPropertyChanged(nameof(IsBridgeLoopActive));
@@ -476,6 +477,7 @@ public partial class MainWindow : Window, IDisposable, INotifyPropertyChanged
         if (bridgeManager == null) return;
 
         bridgeManager.DetectedAircraftChanged -= OnDetectedAircraftChanged;
+        bridgeManager.Running -= OnBridgeRunning;
         bridgeManager.DcsBiosVersionChanged -= OnDcsBiosVersionChanged;
 
         try { bridgeManager.Dispose(); }
@@ -486,9 +488,9 @@ public partial class MainWindow : Window, IDisposable, INotifyPropertyChanged
 
     private void OnDetectedAircraftChanged(string? dcsBiosName)
     {
-        _lastDcsBiosName = dcsBiosName;
         DispatcherQueue.TryEnqueue(() =>
         {
+            _lastDcsBiosName = dcsBiosName;
             ApplyDetectedAircraftState(dcsBiosName);
 
             if (_detectedAircraft != null && userOptions.MinimizeOnStart && _appWindow.Presenter is OverlappedPresenter p)
@@ -497,6 +499,12 @@ public partial class MainWindow : Window, IDisposable, INotifyPropertyChanged
             }
         });
     }
+
+    /// <summary>The aircraft is announced before its listeners run, and the status shows both.</summary>
+    private void OnBridgeRunning() => DispatcherQueue.TryEnqueue(() =>
+    {
+        if (IsBridgeRunning) ApplyDetectedAircraftState(_lastDcsBiosName);
+    });
 
     /// <summary>Applies the dashboard status/button text for a given DCS-BIOS aircraft name.
     /// Shared by the live event handler and RetranslateBridgeStatus (language toggle while

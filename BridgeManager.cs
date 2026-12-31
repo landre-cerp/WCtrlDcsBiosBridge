@@ -26,15 +26,33 @@ public class BridgeManager : IDisposable
     /// Use <see cref="IsLoopActive"/> to distinguish "loop started at all" from
     /// "aircraft listeners are currently running" (see <see cref="Contexts"/>).
     /// </summary>
-    public bool IsStarted { get; private set; }
+    public bool IsStarted { get => _isStarted; private set => _isStarted = value; }
+    private volatile bool _isStarted;
 
     /// <summary>
-    /// True for the entire bridge lifetime — from the moment <see cref="StartAsync"/>
-    /// enters its detection loop (the waiting phase included) until it stops. Hot-plug
-    /// commands are only meaningful, and shutdown only needs to call <see cref="Stop"/>,
-    /// while this is true.
+    /// True for the entire bridge lifetime — from the moment <see cref="StartAsync"/> is called
+    /// (the waiting phase included) until the devices are let go of. Hot-plug commands are only
+    /// meaningful, and shutdown only needs to call <see cref="Stop"/>, while this is true.
     /// </summary>
-    public bool IsLoopActive { get; private set; }
+    public bool IsLoopActive { get => _isLoopActive; private set => _isLoopActive = value; }
+    private volatile bool _isLoopActive;
+
+    /// <summary>
+    /// How long <see cref="Stop"/> waits for the loop to finish what it is sending. A font takes
+    /// a moment; a device that no longer answers must not keep the app from closing.
+    /// </summary>
+    private static readonly TimeSpan StopTimeout = TimeSpan.FromSeconds(5);
+
+    private readonly Action<DcsBiosConfig>? _connectToDcsBios;
+    private CancellationTokenSource? _stopping;
+    private Task? _loop;
+
+    public BridgeManager()
+    {
+    }
+
+    /// <summary>Replaces the connection to DCS-BIOS, for tests.</summary>
+    internal BridgeManager(Action<DcsBiosConfig> connectToDcsBios) => _connectToDcsBios = connectToDcsBios;
 
     internal List<CduDeviceContext>? Contexts { get; private set; }
 
@@ -69,6 +87,9 @@ public class BridgeManager : IDisposable
     /// </summary>
     public event Action<string?>? DetectedAircraftChanged;
 
+    /// <summary>Raised each time the listeners of the detected aircraft are running.</summary>
+    public event Action? Running;
+
     /// <summary>
     /// Raised whenever the DCS-BIOS exporter version reported by DCS changes.
     /// The string is the version (e.g. "0.11.4"), or <c>null</c> when not yet known.
@@ -81,7 +102,9 @@ public class BridgeManager : IDisposable
     public int ActiveDeviceCount => (Contexts?.Count ?? 0) + (frontpanelHub?.Count ?? 0);
 
     /// <summary>
-    /// Starts the bridge with the specified devices and configuration
+    /// Runs the bridge until it is stopped or fails. All of it, its writes to the devices
+    /// included, happens away from the calling thread: a slow USB write must not freeze the
+    /// window. Its events are raised there too.
     /// </summary>
     public async Task StartAsync(IReadOnlyList<DeviceSession> devices, UserOptions userOptions, DcsBiosConfig config, CancellationToken cancellationToken = default)
     {
@@ -94,12 +117,32 @@ public class BridgeManager : IDisposable
         if (config == null)
             throw new ArgumentNullException(nameof(config));
 
+        using var stopping = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        _stopping = stopping;
+
+        // From here on, so that a device plugged in or out before the loop turns is queued for it.
+        IsLoopActive = true;
+        var connected = devices.ToList();
+        _loop = Task.Run(() => RunAsync(connected, userOptions, config, stopping.Token));
+        try
+        {
+            await _loop;
+        }
+        finally
+        {
+            _loop = null;
+            _stopping = null;
+        }
+    }
+
+    private async Task RunAsync(List<DeviceSession> devices, UserOptions userOptions, DcsBiosConfig config, CancellationToken cancellationToken)
+    {
         try
         {
             _options = userOptions ?? new UserOptions();
             _manageLighting = !_options.DisableLightingManagement;
             _closeReset = CloseResetOptions.From(_options);
-            _devices = devices.ToList();
+            _devices = devices;
             var cdus = _devices.OfType<CduSession>().ToList();
 
             _switchWithSeat = cdus.Count <= 1;
@@ -119,11 +162,7 @@ public class BridgeManager : IDisposable
                 throw new InvalidOperationException("No valid devices found.");
             }
 
-            DCSAircraft.Init();
-            DCSAircraft.FillModulesListFromDcsBios(config.DcsBiosJsonLocation, true);
-            DCSBIOSControlLocator.JSONDirectory = config.DcsBiosJsonLocation;
-
-            InitializeDcsBios(config);
+            (_connectToDcsBios ?? ConnectToDcsBios)(config);
 
             using var detector = new DcsBiosAircraftDetector();
             detector.StartListening();
@@ -132,8 +171,6 @@ public class BridgeManager : IDisposable
             versionProvider.VersionChanged += OnDcsBiosVersionChanged;
             versionProvider.StartListening();
             _dcsBiosVersion = versionProvider.CurrentVersion;
-
-            IsLoopActive = true;
 
             while (!cancellationToken.IsCancellationRequested)
             {
@@ -215,6 +252,7 @@ public class BridgeManager : IDisposable
 
                 IsStarted = true;
                 Logger.Info($"Bridge running with {ActiveDeviceCount} device(s)");
+                Running?.Invoke();
 
                 while (true)
                 {
@@ -236,27 +274,18 @@ public class BridgeManager : IDisposable
                     ctx.ResetForNewCycle();
             }
         }
-        catch (OperationCanceledException)
-        {
-            if (dcsBios != null)
-            {
-                try { Stop(); }
-                catch (Exception ex) { Logger.Error(ex, "Error stopping bridge after cancellation"); }
-            }
-            throw;
-        }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             Logger.Error(ex, "Failed to start bridge");
-            Stop(); // Clean up on failure
             throw;
         }
         finally
         {
+            TearDown();
             IsLoopActive = false;
 
-            // The loop is the only thread that applies device commands. Run what is left so a
-            // caller awaiting a removal is released: with the contexts gone there is nothing to
+            // The loop is the only one to apply device commands. Run what is left so a caller
+            // awaiting a removal is released: with the contexts gone there is nothing to
             // detach, and the commands return early.
             DrainDeviceCommands();
         }
@@ -323,13 +352,27 @@ public class BridgeManager : IDisposable
     }
 
     /// <summary>
-    /// Stops the bridge and cleans up resources
+    /// Stops the bridge. Returns once it no longer touches the devices, or after
+    /// <see cref="StopTimeout"/>.
     /// </summary>
     public void Stop()
     {
+        if (_loop is not { } loop) return;
+
+        _stopping?.Cancel();
+
+        // Its outcome is for the caller of StartAsync.
+        if (Task.WaitAny([loop], StopTimeout) < 0)
+            Logger.Warn("The bridge did not stop in time");
+    }
+
+    /// <summary>Lets go of everything, on the loop so that nothing else is drawing.</summary>
+    private void TearDown()
+    {
         try
         {
-            dcsBios?.Shutdown();
+            try { dcsBios?.Shutdown(); }
+            catch (Exception ex) { Logger.Error(ex, "Error shutting DCS-BIOS down"); }
             dcsBios = null;
 
             frontpanelHub?.Dispose();
@@ -339,19 +382,19 @@ public class BridgeManager : IDisposable
             headlessListener = null;
 
             DisposeContexts();
-
-            // Last, once nothing draws on the devices any more.
-            CloseDevices();
-
-            IsStarted = false;
-            IsLoopActive = false;
-            Logger.Info("Bridge stopped successfully");
         }
         catch (Exception ex)
         {
             Logger.Error(ex, "Error occurred while stopping bridge");
-            throw;
         }
+
+        // Last, once nothing draws on the devices any more.
+        CloseDevices();
+
+        _activeDescriptor = null;
+        _modelSource = null;
+        IsStarted = false;
+        Logger.Info("Bridge stopped");
     }
 
     private void CloseDevices()
@@ -443,6 +486,9 @@ public class BridgeManager : IDisposable
             finally { applied.TrySetResult(); }
         });
         SignalDeviceChange();
+
+        // The loop may have ended, and run its last commands, just before this one was queued.
+        if (!IsLoopActive) DrainDeviceCommands();
         return applied.Task;
     }
 
@@ -460,7 +506,7 @@ public class BridgeManager : IDisposable
     }
 
     /// <summary>
-    /// Applies every queued device command on the detection-loop thread, then re-arms
+    /// Applies every queued device command from the detection loop, then re-arms
     /// the signal. If a command slipped in just after draining, the signal is re-raised
     /// so the next wait returns immediately and no command is lost.
     /// </summary>
@@ -540,8 +586,8 @@ public class BridgeManager : IDisposable
         {
             ctx.ShowSeatSelectionScreen(_activeDescriptor);
 
-            // The seat is chosen on a device-input thread; hop back onto the loop
-            // thread to start the listener (keeps screen rebuilds on the loop thread).
+            // The seat is chosen on a device-input thread; go back through
+            // the loop to start the listener (keeps screen rebuilds one at a time).
             ctx.SelectionTask.ContinueWith(t =>
             {
                 if (t.IsCompletedSuccessfully)
@@ -609,8 +655,12 @@ public class BridgeManager : IDisposable
         if (!frontpanelHub.HasFrontpanels) _modelSource = null;
     }
 
-    private void InitializeDcsBios(DcsBiosConfig config)
+    private void ConnectToDcsBios(DcsBiosConfig config)
     {
+        DCSAircraft.Init();
+        DCSAircraft.FillModulesListFromDcsBios(config.DcsBiosJsonLocation, true);
+        DCSBIOSControlLocator.JSONDirectory = config.DcsBiosJsonLocation;
+
         dcsBios = new DCSBIOS(config.ReceiveFromIpUdp, config.SendToIpUdp,
                              config.ReceivePortUdp, config.SendPortUdp,
                              DcsBiosNotificationMode.Parse);
