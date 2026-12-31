@@ -29,7 +29,7 @@ public class WaitingScreenFontTests
     public void WaitingScreen_SendsAFontOnceBeforeItsText()
     {
         var (cdu, fake) = NewCdu();
-        using var context = new CduDeviceContext(cdu, new UserOptions(), switchWithSeat: true);
+        using var context = new CduDeviceContext(CduResetTests.Session(cdu), new UserOptions(), switchWithSeat: true);
 
         context.ShowWaitingScreen();
         context.ShowWaitingScreen();
@@ -43,21 +43,20 @@ public class WaitingScreenFontTests
     {
         var (cdu, fake) = NewCdu();
         var time = new FakeTime();
-        var renderer = new CduRenderer(cdu, time);
-        var state = new CduRenderState();
+        var session = CduResetTests.Session(cdu, time);
         var aircraftFont = new McduFontFile();
 
-        renderer.SendDefaultFontIfNoneWasSent(state);
-        state.Font = aircraftFont;
-        state.FontDirty = true;
+        session.SendDefaultFontIfNoneWasSent();
+        session.State.Font = aircraftFont;
+        session.State.FontDirty = true;
 
-        time.Advance(CduFonts.MinimumInterval - TimeSpan.FromMilliseconds(1));
-        renderer.Render(new Screen(14, 24), state);
+        time.Advance(CduSession.MinimumFontInterval - TimeSpan.FromMilliseconds(1));
+        session.Render(new Screen(14, 24));
         Assert.Equal(1, FontsSent(fake));
         Assert.DoesNotContain(nameof(ICdu.RefreshDisplay), fake.Calls);
 
         time.Advance(TimeSpan.FromMilliseconds(1));
-        renderer.Render(new Screen(14, 24), state);
+        session.Render(new Screen(14, 24));
         Assert.Same(aircraftFont, fake.Font);
         Assert.Contains(nameof(ICdu.RefreshDisplay), fake.Calls);
     }
@@ -66,22 +65,26 @@ public class WaitingScreenFontTests
     public void AircraftFont_WaitsAfterTheDeviceTestToo()
     {
         var (cdu, fake) = NewCdu();
-        using (var tester = new CduTester(cdu, "PFP")) tester.LightAll();
+        var session = CduResetTests.Session(cdu);
+        using (var tester = new CduTester(session)) tester.LightAll();
 
-        var state = new CduRenderState { Font = new McduFontFile(), FontDirty = true };
-        new CduRenderer(cdu).Render(new Screen(14, 24), state);
+        session.State.Font = new McduFontFile();
+        session.State.FontDirty = true;
+        session.Render(new Screen(14, 24));
 
         Assert.Equal(1, FontsSent(fake));
-        Assert.True(state.FontDirty);
+        Assert.True(session.State.FontDirty);
     }
 
     [Fact]
     public void AircraftFont_IsSentAtOnceWhenNoneWasSentBefore()
     {
         var (cdu, fake) = NewCdu();
-        var state = new CduRenderState { Font = new McduFontFile(), FontDirty = true };
+        var session = CduResetTests.Session(cdu, new FakeTime());
+        session.State.Font = new McduFontFile();
+        session.State.FontDirty = true;
 
-        new CduRenderer(cdu, new FakeTime()).Render(new Screen(14, 24), state);
+        session.Render(new Screen(14, 24));
 
         Assert.Equal(1, FontsSent(fake));
     }

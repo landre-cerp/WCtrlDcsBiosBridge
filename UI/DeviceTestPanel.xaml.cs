@@ -40,7 +40,7 @@ public sealed partial class DeviceTestPanel : UserControl
     /// Runs the test until the user closes the panel. When this returns, the devices are dark
     /// and nothing here writes to them any more.
     /// </summary>
-    internal async Task<IReadOnlyList<DeviceTestResult>> ShowAsync(IReadOnlyList<DeviceInfo> devices)
+    internal async Task<IReadOnlyList<DeviceTestResult>> ShowAsync(IReadOnlyList<DeviceSession> devices)
     {
         foreach (var device in devices)
         {

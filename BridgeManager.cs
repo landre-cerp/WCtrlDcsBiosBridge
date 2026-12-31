@@ -40,7 +40,6 @@ public class BridgeManager : IDisposable
 
     private DCSBIOS? dcsBios;
     private FrontpanelHub? frontpanelHub;
-    private readonly Dictionary<DeviceInfo, IFrontpanelAdapter> _panelAdapters = new();
     private AircraftListener? headlessListener;
     private bool _manageLighting;
     private CloseResetOptions _closeReset = new(true, true);
@@ -49,7 +48,7 @@ public class BridgeManager : IDisposable
     private UserOptions _options = new();
     private bool _switchWithSeat;
 
-    private List<DeviceInfo>? _devices;
+    private List<DeviceSession>? _devices;
 
     private AircraftDescriptor? _activeDescriptor;
     private AircraftListener? _modelSource;
@@ -84,7 +83,7 @@ public class BridgeManager : IDisposable
     /// <summary>
     /// Starts the bridge with the specified devices and configuration
     /// </summary>
-    public async Task StartAsync(List<DeviceInfo> devices, UserOptions userOptions, DcsBiosConfig config, CancellationToken cancellationToken = default)
+    public async Task StartAsync(List<DeviceSession> devices, UserOptions userOptions, DcsBiosConfig config, CancellationToken cancellationToken = default)
     {
         if (IsLoopActive)
             throw new InvalidOperationException("Bridge is already started");
@@ -101,18 +100,18 @@ public class BridgeManager : IDisposable
             _manageLighting = !_options.DisableLightingManagement;
             _closeReset = CloseResetOptions.From(_options);
             _devices = devices.ToList();
-            var cduDevices = _devices.Where(d => d.Cdu != null).ToList();
+            var cdus = _devices.OfType<CduSession>().ToList();
 
-            _switchWithSeat = cduDevices.Count <= 1;
+            _switchWithSeat = cdus.Count <= 1;
 
             // Left set when an earlier run stopped while waiting: the new contexts would be
             // taken to show the screen already.
             EndWaitingState();
-            Contexts = cduDevices.Select(d => new CduDeviceContext(d.Cdu!, _options, _switchWithSeat)).ToList();
+            Contexts = cdus.Select(cdu => new CduDeviceContext(cdu, _options, _switchWithSeat)).ToList();
 
             frontpanelHub = new FrontpanelHub([], _manageLighting);
-            foreach (var device in _devices.Where(d => d.Frontpanel != null))
-                AddFrontpanel(device);
+            foreach (var panel in _devices.OfType<FrontpanelSession>())
+                AddFrontpanel(panel);
             Logger.Info($"Created {Contexts.Count} CDU context(s); frontpanel hub has {frontpanelHub.Count} device(s)");
 
             if (Contexts.Count == 0 && !frontpanelHub.HasFrontpanels)
@@ -266,7 +265,7 @@ public class BridgeManager : IDisposable
     /// <summary>
     /// Renders the waiting screen on every CDU with the current DCS-BIOS version,
     /// and records the waiting state so a background version update can redraw it.
-    /// The panels are only reset on entering that state, and a screen already up is left alone.
+    /// The panels are only cleared on entering that state, and a screen already up is left alone.
     /// Serialized via <see cref="_waitingScreenLock"/> against the version callback.
     /// </summary>
     private void ShowWaitingScreens(string? unsupportedName)
@@ -333,30 +332,16 @@ public class BridgeManager : IDisposable
             dcsBios?.Shutdown();
             dcsBios = null;
 
-            if (_manageLighting)
-                frontpanelHub?.ApplyCloseReset(_closeReset);
-
             frontpanelHub?.Dispose();
             frontpanelHub = null;
-            _panelAdapters.Clear();
 
             headlessListener?.Dispose();
             headlessListener = null;
 
-            if (_manageLighting && Contexts != null)
-            {
-                foreach (var ctx in Contexts)
-                {
-                    try
-                    {
-                        var b = _closeReset.BrightnessPercent;
-                        ctx?.Mcdu?.Cleanup(b, b, _closeReset.Markers ? 0 : 100);
-                    }
-                    catch (Exception ex) { Logger.Warn(ex, "Failed to reset CDU on stop"); }
-                }
-            }
-
             DisposeContexts();
+
+            // Last, once nothing draws on the devices any more.
+            CloseDevices();
 
             IsStarted = false;
             IsLoopActive = false;
@@ -367,6 +352,16 @@ public class BridgeManager : IDisposable
             Logger.Error(ex, "Error occurred while stopping bridge");
             throw;
         }
+    }
+
+    private void CloseDevices()
+    {
+        foreach (var device in _devices ?? [])
+        {
+            try { device.Close(_manageLighting ? _closeReset : null); }
+            catch (Exception ex) { Logger.Warn(ex, $"Failed to close {device.DisplayName} on stop"); }
+        }
+        _devices = null;
     }
 
     /// <summary>
@@ -422,7 +417,7 @@ public class BridgeManager : IDisposable
     /// <summary>
     /// Queues a newly connected device to join the running bridge. Thread-safe.
     /// </summary>
-    public void AddDevice(DeviceInfo device)
+    public void AddDevice(DeviceSession device)
     {
         if (device == null || _disposed) return;
         _deviceCommands.Enqueue(() => ApplyAddDevice(device));
@@ -486,7 +481,7 @@ public class BridgeManager : IDisposable
         if (!_deviceCommands.IsEmpty) SignalDeviceChange();
     }
 
-    private void ApplyAddDevice(DeviceInfo device)
+    private void ApplyAddDevice(DeviceSession device)
     {
         if (_devices == null || Contexts == null) return;
         if (_devices.Any(d => d.DeviceId.Equals(device.DeviceId)))
@@ -496,11 +491,11 @@ public class BridgeManager : IDisposable
         }
         _devices.Add(device);
 
-        if (device.Cdu != null)
-            AddCduContext(device.Cdu);
-        else if (device.Frontpanel != null)
+        if (device is CduSession cdu)
+            AddCduContext(cdu);
+        else if (device is FrontpanelSession panel)
         {
-            AddFrontpanel(device);
+            AddFrontpanel(panel);
             RefreshFrontpanelSource();
         }
 
@@ -515,15 +510,15 @@ public class BridgeManager : IDisposable
         if (device == null) return;
         _devices.Remove(device);
 
-        if (device.Cdu != null)
-            RemoveCduContext(device.Cdu);
-        else if (device.Frontpanel != null)
-            RemoveFrontpanel(device);
+        if (device is CduSession cdu)
+            RemoveCduContext(cdu);
+        else if (device is FrontpanelSession panel)
+            RemoveFrontpanel(panel);
 
         Logger.Info($"Hot-plug remove applied: {device.DisplayName}; now {ActiveDeviceCount} device(s)");
     }
 
-    private void AddCduContext(ICdu cdu)
+    private void AddCduContext(CduSession cdu)
     {
         // Seat-switch mode applies only when this becomes the single CDU
         // (option (a): existing contexts keep their captured mode).
@@ -573,9 +568,9 @@ public class BridgeManager : IDisposable
         RefreshFrontpanelSource();
     }
 
-    private void RemoveCduContext(ICdu cdu)
+    private void RemoveCduContext(CduSession cdu)
     {
-        var ctx = Contexts!.FirstOrDefault(c => ReferenceEquals(c.Mcdu, cdu));
+        var ctx = Contexts!.FirstOrDefault(c => ReferenceEquals(c.Session, cdu));
         if (ctx == null) return;
 
         var wasSource = ctx.Listener != null && ReferenceEquals(_modelSource, ctx.Listener);
@@ -592,26 +587,23 @@ public class BridgeManager : IDisposable
     }
 
     /// <summary>Hands a panel to the hub, which leaves the panels it already has alone.</summary>
-    private void AddFrontpanel(DeviceInfo device)
+    private void AddFrontpanel(FrontpanelSession panel)
     {
-        var frontpanel = device.Frontpanel!;
-        var adapter = FrontpanelAdapterFactory.CreateAdapter(frontpanel, frontpanel.DeviceId.ToString());
-        if (adapter == null)
+        if (panel.Adapter == null)
         {
-            Logger.Warn($"Unknown frontpanel type, skipping: {frontpanel.GetType().Name}");
+            Logger.Warn($"Unknown frontpanel type, skipping: {panel.Frontpanel.GetType().Name}");
             return;
         }
 
-        _panelAdapters[device] = adapter;
-        frontpanelHub!.Add(adapter);
-        Logger.Info($"Added frontpanel adapter: {adapter.DisplayName}");
+        frontpanelHub!.Add(panel.Adapter);
+        Logger.Info($"Added frontpanel adapter: {panel.Adapter.DisplayName}");
     }
 
-    private void RemoveFrontpanel(DeviceInfo device)
+    private void RemoveFrontpanel(FrontpanelSession panel)
     {
-        if (!_panelAdapters.Remove(device, out var adapter)) return;
+        if (panel.Adapter == null) return;
 
-        frontpanelHub!.Remove(adapter);
+        frontpanelHub!.Remove(panel.Adapter);
 
         // An empty hub lets go of its model, so the next panel has to attach one again.
         if (!frontpanelHub.HasFrontpanels) _modelSource = null;

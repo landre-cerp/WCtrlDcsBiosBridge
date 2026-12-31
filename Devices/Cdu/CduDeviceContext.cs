@@ -13,7 +13,8 @@ namespace WCtrlDcsBiosBridge.Devices.Cdu;
 /// </summary>
 internal class CduDeviceContext : IDisposable
 {
-    public ICdu Mcdu { get; }
+    public CduSession Session { get; }
+    private ICdu Mcdu => Session.Device;
 
     public AircraftSelection? SelectedAircraft { get; private set; }
     public bool IsSelectedAircraft => isSelectedAircraft;
@@ -33,7 +34,6 @@ internal class CduDeviceContext : IDisposable
 
     private readonly UserOptions options;
     private readonly bool switchWithSeat;
-    private readonly AircraftCduContext cduContext;
     private AircraftListener? listener;
     private bool isSelectedAircraft = false;
     private EventHandler<KeyEventArgs>? _seatKeyHandler;
@@ -45,23 +45,27 @@ internal class CduDeviceContext : IDisposable
     /// True when a single CDU is connected: a dual-seat aircraft's display
     /// follows the seat position at runtime rather than being tied to one seat.
     /// </param>
-    public CduDeviceContext(ICdu mcdu, UserOptions options, bool switchWithSeat)
+    public CduDeviceContext(CduSession session, UserOptions options, bool switchWithSeat)
     {
-        Mcdu = mcdu;
+        Session = session;
         this.options = options;
         this.switchWithSeat = switchWithSeat;
-        cduContext = new AircraftCduContext(mcdu, manageLighting: !options.DisableLightingManagement);
     }
 
-    /// <summary>
-    /// Resets the CDU (clears managed lighting state) unless the user disabled
-    /// lighting management. Shared by the waiting and seat-selection screens.
-    /// </summary>
-    private void ResetIfLightingManaged()
+    /// <summary>Clears the CDU for one of the bridge's own screens.</summary>
+    private void BeginScene() => Session.BeginScene(manageLighting: !options.DisableLightingManagement);
+
+    /// <summary>Makes sure the panel can draw text before an aircraft has sent its font.</summary>
+    private void SendDefaultFont()
     {
-        if (!options.DisableLightingManagement)
+        try
         {
-            cduContext.Reset();
+            Session.SendDefaultFontIfNoneWasSent();
+        }
+        catch (Exception ex)
+        {
+            // Costs the text of the screen, not the bridge.
+            App.Logger.Error(ex, "Failed to send the default font");
         }
     }
 
@@ -74,17 +78,17 @@ internal class CduDeviceContext : IDisposable
     /// </summary>
     public void ShowWaitingScreen(string? unsupportedName = null, string? dcsBiosVersion = null)
     {
-        ResetIfLightingManaged();
+        BeginScene();
         UpdateWaitingScreen(unsupportedName, dcsBiosVersion);
     }
 
     /// <summary>
-    /// Redraws the waiting screen with new values, without the reset
-    /// <see cref="ShowWaitingScreen"/> does: the panel is already showing it.
+    /// Redraws the waiting screen with new values, without clearing the
+    /// panel first as <see cref="ShowWaitingScreen"/> does: it is already showing it.
     /// </summary>
     public void UpdateWaitingScreen(string? unsupportedName, string? dcsBiosVersion)
     {
-        cduContext.SendDefaultFontIfNoneWasSent();
+        SendDefaultFont();
 
         var version = AppVersionProvider.GetAppVersion();
         var dcsBios = string.IsNullOrEmpty(dcsBiosVersion) ? "--.--" : dcsBiosVersion;
@@ -119,8 +123,8 @@ internal class CduDeviceContext : IDisposable
     /// </summary>
     public void ShowSeatSelectionScreen(AircraftDescriptor descriptor)
     {
-        ResetIfLightingManaged();
-        cduContext.SendDefaultFontIfNoneWasSent();
+        BeginScene();
+        SendDefaultFont();
 
         var version = AppVersionProvider.GetAppVersion();
         Mcdu.Output.Clear().Green()
@@ -184,7 +188,7 @@ internal class CduDeviceContext : IDisposable
 
         try
         {
-            listener = new AircraftListenerFactory().CreateListener(SelectedAircraft, cduContext, options, switchWithSeat);
+            listener = new AircraftListenerFactory().CreateListener(SelectedAircraft, Session, options, switchWithSeat);
             listener.Start();
         }
         catch (Exception ex)

@@ -3,6 +3,8 @@ using WwDevicesDotNet;
 using WCtrlDcsBiosBridge.Common;
 using WCtrlDcsBiosBridge.Config;
 using WCtrlDcsBiosBridge.Devices;
+using WCtrlDcsBiosBridge.Devices.Cdu;
+using WCtrlDcsBiosBridge.Devices.Frontpanels;
 
 namespace WCtrlDcsBiosBridge;
 
@@ -25,12 +27,12 @@ public class DeviceManager
     /// Reset each device to its known-good state after connecting (devices keep their
     /// state across app restarts). Disable for SimApp Pro users who manage lighting externally.
     /// </param>
-    public static async Task<List<DeviceInfo>> DetectAndConnectDevicesAsync(
+    public static async Task<List<DeviceSession>> DetectAndConnectDevicesAsync(
         IProgress<DeviceDetectionProgress>? progress = null,
         CancellationToken cancellationToken = default,
         bool resetDevices = true)
     {
-        var detectedDevices = new List<DeviceInfo>();
+        var detectedDevices = new List<DeviceSession>();
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -56,11 +58,11 @@ public class DeviceManager
                 progress?.Report(new DeviceDetectionProgress(currentIndex, totalDevices, Strings.Format("Device_ConnectingCduFormat", i + 1, cduDeviceIdentifiers.Count)));
                 try
                 {
-                    var deviceInfo = await ConnectDeviceAsync(deviceId, resetDevices, cancellationToken).ConfigureAwait(false)
+                    var session = await ConnectDeviceAsync(deviceId, resetDevices, cancellationToken).ConfigureAwait(false)
                         ?? throw new InvalidOperationException("Failed to connect to CDU device: ConnectLocal returned null");
-                    detectedDevices.Add(deviceInfo);
+                    detectedDevices.Add(session);
                     currentIndex++;
-                    progress?.Report(new DeviceDetectionProgress(currentIndex, totalDevices, Strings.Format("Device_ConnectedFormat", deviceInfo.DisplayName, currentIndex, totalDevices)));
+                    progress?.Report(new DeviceDetectionProgress(currentIndex, totalDevices, Strings.Format("Device_ConnectedFormat", session.DisplayName, currentIndex, totalDevices)));
                 }
                 catch (OperationCanceledException)
                 {
@@ -84,12 +86,12 @@ public class DeviceManager
                 try
                 {
                     Logger.Info($"About to connect frontpanel device: {deviceId.Description}");
-                    var deviceInfo = await ConnectDeviceAsync(deviceId, resetDevices, cancellationToken).ConfigureAwait(false)
+                    var session = await ConnectDeviceAsync(deviceId, resetDevices, cancellationToken).ConfigureAwait(false)
                         ?? throw new InvalidOperationException("Failed to connect to frontpanel device: ConnectLocal returned null");
-                    detectedDevices.Add(deviceInfo);
+                    detectedDevices.Add(session);
                     currentIndex++;
-                    Logger.Info($"Successfully added frontpanel device: {deviceInfo.DisplayName}");
-                    progress?.Report(new DeviceDetectionProgress(currentIndex, totalDevices, Strings.Format("Device_ConnectedFormat", deviceInfo.DisplayName, currentIndex, totalDevices)));
+                    Logger.Info($"Successfully added frontpanel device: {session.DisplayName}");
+                    progress?.Report(new DeviceDetectionProgress(currentIndex, totalDevices, Strings.Format("Device_ConnectedFormat", session.DisplayName, currentIndex, totalDevices)));
                 }
                 catch (OperationCanceledException)
                 {
@@ -124,34 +126,37 @@ public class DeviceManager
 
     /// <summary>
     /// Connects to a single device (CDU or frontpanel) identified by <paramref name="deviceId"/>.
-    /// Returns the wrapped <see cref="DeviceInfo"/>, or <see langword="null"/> if the
+    /// Returns the wrapped <see cref="DeviceSession"/>, or <see langword="null"/> if the
     /// underlying factory could not produce a device. Connection failures (e.g. the USB
     /// stream cannot be opened) propagate as exceptions for the caller to handle.
     /// </summary>
     /// <param name="resetDevices">
     /// Reset the device to its known-good state after connecting. No font is flashed here:
-    /// two fonts moments apart corrupt the device's glyph RAM, and only the CDU context, which
-    /// sends the later ones, can space them out.
+    /// the CDU session sends one when there is text to draw, and spaces it from the next.
     /// </param>
-    public static async Task<DeviceInfo?> ConnectDeviceAsync(
+    public static async Task<DeviceSession?> ConnectDeviceAsync(
         DeviceIdentifier deviceId,
         bool resetDevices = true,
         CancellationToken cancellationToken = default)
     {
         var displayName = GetDeviceName(deviceId);
 
+        DeviceSession session;
         if (IsCdu(deviceId))
         {
             var cdu = await Task.Run(() => CduFactory.ConnectLocal(deviceId), cancellationToken).ConfigureAwait(false);
             if (cdu == null) return null;
-            if (resetDevices) cdu.Reset();
-            return new DeviceInfo(cdu, deviceId, displayName);
+            session = new CduSession(cdu, deviceId, displayName);
+        }
+        else
+        {
+            var frontpanel = await Task.Run(() => FrontpanelFactory.ConnectLocal(deviceId), cancellationToken).ConfigureAwait(false);
+            if (frontpanel == null) return null;
+            session = new FrontpanelSession(frontpanel, deviceId, displayName);
         }
 
-        var frontpanel = await Task.Run(() => FrontpanelFactory.ConnectLocal(deviceId), cancellationToken).ConfigureAwait(false);
-        if (frontpanel == null) return null;
-        if (resetDevices) frontpanel.Reset();
-        return new DeviceInfo(frontpanel, deviceId, displayName);
+        if (resetDevices) session.Initialise();
+        return session;
     }
 
     /// <summary>
@@ -182,26 +187,16 @@ public class DeviceManager
     /// closing each USB connection. Pass <see langword="null"/> to skip the reset
     /// (e.g. when lighting management is disabled).
     /// </summary>
-    internal static void DisposeDevices(IEnumerable<DeviceInfo> devices, CloseResetOptions? resetOptions = null)
+    internal static void DisposeDevices(IEnumerable<DeviceSession> devices, CloseResetOptions? resetOptions = null)
     {
         if (devices == null) return;
-        foreach (var deviceInfo in devices)
+        foreach (var session in devices)
         {
             if (resetOptions != null)
             {
                 try
                 {
-                    if (deviceInfo.Cdu != null)
-                    {
-                        var b = resetOptions.BrightnessPercent;
-                        deviceInfo.Cdu.Cleanup(b, b, resetOptions.Markers ? 0 : 100);
-                    }
-                    if (deviceInfo.Frontpanel != null)
-                    {
-                        deviceInfo.Frontpanel.Reset();
-                        var bv = resetOptions.BrightnessByte;
-                        deviceInfo.Frontpanel.SetBrightness(bv, bv, bv);
-                    }
+                    session.Close(resetOptions);
                 }
                 catch (Exception ex)
                 {
@@ -211,7 +206,7 @@ public class DeviceManager
 
             try
             {
-                deviceInfo.Dispose();
+                session.Dispose();
             }
             catch (Exception ex)
             {

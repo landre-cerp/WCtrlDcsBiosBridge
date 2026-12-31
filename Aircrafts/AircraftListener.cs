@@ -21,13 +21,13 @@ internal abstract class AircraftListener : IDcsBiosListener, IDisposable
     // The annunciators run at 30 Hz on their own timer while the screen keeps its 10 Hz.
     // DCS-BIOS exports every rendered frame, so the tick is the only thing quantizing a lamp,
     // and a flashing caution sampled at 10 Hz blinks visibly slower than the cockpit's. A LED
-    // tick costs nothing unless something moved (see CduRenderer.RenderLeds), a screen tick
+    // tick costs nothing unless something moved (see CduSession.RenderLeds), a screen tick
     // copies the whole buffer.
     private static readonly double _TICK_LEDS = 33;
 
     private readonly Timer _DisplayCDUTimer;
     private readonly Timer _LedCDUTimer;
-    protected AircraftCduContext? cdu;
+    protected CduSession? cdu;
 
     private bool _disposed;
 
@@ -219,7 +219,7 @@ internal abstract class AircraftListener : IDcsBiosListener, IDisposable
     /// the next tick renders the latest state anyway). <see cref="cdu"/> is read under the gate,
     /// so a tick that starts after <see cref="Stop"/> finds it null and does nothing.
     /// </summary>
-    private void RunTick(object gate, Action<AircraftCduContext> render, string failure)
+    private void RunTick(object gate, Action<CduSession> render, string failure)
     {
         if (!Monitor.TryEnter(gate)) return;
         try
@@ -253,20 +253,10 @@ internal abstract class AircraftListener : IDcsBiosListener, IDisposable
     /// </summary>
     protected virtual string? DisplayGreenRgb => null;
 
-    internal void AttachCduContext(AircraftCduContext cduContext)
+    internal void AttachCdu(CduSession session)
     {
-        cdu = cduContext ?? throw new ArgumentNullException(nameof(cduContext));
-
-        // A panel outlives the listener driving it, so an aircraft that wants its own
-        // grid has to put the panel back on the default one for whatever comes next.
-        var wanted = ScreenSize ?? cdu.Device.DefaultScreenSize;
-        cdu.Device.SetScreenSize(wanted.Lines, wanted.Columns);
-
-        // Same reasoning as the grid: the panel outlives the listener, so an aircraft that
-        // does not name a colour puts the default back rather than inheriting the last one's.
-        cdu.Device.Palette.Green.CopyFrom(
-            PaletteColour.Parse(DisplayGreenRgb ?? Palette.DefaultGreenRgb));
-        cdu.Device.RefreshPalette();
+        cdu = session ?? throw new ArgumentNullException(nameof(session));
+        cdu.PrepareScreen(ScreenSize, DisplayGreenRgb);
 
         // The default page is built by a field initialiser, before the panel is known,
         // so it carries the default grid. Rebuild it if this panel runs another one.
@@ -373,21 +363,17 @@ internal abstract class AircraftListener : IDcsBiosListener, IDisposable
         _LedCDUTimer.Stop();
 
         // Wait out a tick already running, then make sure no later one finds the CDU: once
-        // Stop returns nothing of this listener writes to the device, so the caller may clean
-        // it up, hand it to the next aircraft, or dispose of it.
-        AircraftCduContext? capturedCdu;
+        // Stop returns nothing of this listener writes to the device. What is left on it is
+        // for the caller to replace, with the next screen or by closing the session.
         lock (_displayTickGate)
         lock (_ledTickGate)
         {
-            capturedCdu = cdu;
             cdu = null;
         }
 
         BIOSEventHandler.DetachConnectionListener(this);
         BIOSEventHandler.DetachDataListener(this);
         BIOSEventHandler.DetachStringListener(this);
-
-        capturedCdu?.Cleanup();
     }
 
     protected bool HasCdu => cdu != null;

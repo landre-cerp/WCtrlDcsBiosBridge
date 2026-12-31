@@ -44,9 +44,15 @@ public class DeviceTesterTests
     {
         private readonly Screen _screen = new(14, 24);
         private readonly Leds _leds = new();
+        private readonly Palette _palette = new();
+        private readonly Dictionary<string, object?> _values = [];
 
         public List<string> Calls { get; } = [];
+        public List<(int, int)> ScreenSizes { get; } = [];
         public McduFontFile? Font { get; private set; }
+
+        /// <summary>The last value given to a property, or null.</summary>
+        public object? Set(string property) => _values.GetValueOrDefault("set_" + property);
 
         protected override object? Invoke(MethodInfo? method, object?[]? args)
         {
@@ -55,11 +61,15 @@ public class DeviceTesterTests
                 case "get_Screen": return _screen;
                 case "get_Leds": return _leds;
                 case "get_Output": return new Compositor(_screen);
+                case "get_Palette": return _palette;
+                case "get_DefaultScreenSize": return (14, 24);
+                case nameof(ICdu.SetScreenSize): ScreenSizes.Add(((int)args![0]!, (int)args[1]!)); break;
                 case "get_MaxGlyphHeight": return 32;
                 case "get_GlyphPixelWidth": return Font?.GlyphFullWidth ?? 0;
                 case nameof(ICdu.UseFont): Font = (McduFontFile)args![0]!; break;
             }
 
+            if (method.Name.StartsWith("set_")) _values[method.Name] = args![0];
             if (!method.IsSpecialName) Calls.Add(method.Name);
             return null;
         }
@@ -70,7 +80,7 @@ public class DeviceTesterTests
     {
         var cdu = DispatchProxy.Create<ICdu, FakeCdu>();
         var fake = (FakeCdu)(object)cdu;
-        using var tester = new CduTester(cdu, "PFP");
+        using var tester = new CduTester(CduResetTests.Session(cdu));
 
         tester.LightAll();
         tester.LightAll();
