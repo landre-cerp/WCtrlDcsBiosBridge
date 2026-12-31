@@ -119,11 +119,17 @@ public class FrontpanelHubTests
 
         hub.Remove(removed);
         var (keptBefore, removedBefore) = (_renderers[kept].Rendered, _renderers[removed].Rendered);
-        hub.RenderTick();
 
+        // A tick is skipped while the timer's own is running, so one call may render nothing.
+        var keptRenders = SpinWait.SpinUntil(() =>
+        {
+            hub.RenderTick();
+            return _renderers[kept].Rendered > keptBefore;
+        }, TimeSpan.FromSeconds(5));
+
+        Assert.True(keptRenders);
         Assert.Empty(kept.Calls);
         Assert.NotNull(_renderers[kept].Model);
-        Assert.True(_renderers[kept].Rendered > keptBefore);
         Assert.Null(_renderers[removed].Model);
         Assert.Equal(removedBefore, _renderers[removed].Rendered);
     }
