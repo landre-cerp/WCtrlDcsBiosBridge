@@ -101,6 +101,7 @@ internal partial class F16C_Listener : AircraftListener
 
         RegisterMach();
         RegisterAltimeter();
+        RegisterClock();
 
         var autopilot = new F16C_Autopilot(FlightDeck);
         RegisterUInt("AP_PITCH_SW", autopilot.SetPitch);
@@ -124,6 +125,47 @@ internal partial class F16C_Listener : AircraftListener
 
         RegisterLight("PRI_DATA_DISPLAY_BRT_KNB", (ctrl, v) => ded.Brightness = (byte)(v * 255 / ctrl.MaxValue));
         RegisterLight("PRI_CONSOLES_BRT_KNB", (ctrl, v) => ded.KeyBrightness = (byte)(v * 255 / ctrl.MaxValue));
+    }
+
+    /// <summary>The cockpit clock, for the AGP32 and for the NAV page when there is a CDU.</summary>
+    private void RegisterClock()
+    {
+        RegisterUInt("CLOCK_CURRTIME_H", (ctrl, v) =>
+        {
+            _clockH = F16C_Gauges.ToClockHour(v, ctrl.MaxValue);
+            UpdateClock();
+        });
+
+        RegisterUInt("CLOCK_CURRTIME_MS", (ctrl, v) =>
+        {
+            // The clock has no seconds hand: the seconds are how far the minute hand is past its mark.
+            (_clockMin, _clockSec) = Math.DivRem(F16C_Gauges.ToDialUnits(v, ctrl.MaxValue, 3600), 60);
+            UpdateClock();
+        });
+
+        RegisterUInt("CLOCK_ELAPSED_TIME_M", (ctrl, v) =>
+        {
+            _elapsedMin = F16C_Gauges.ToDialUnits(v, ctrl.MaxValue, 60);
+            UpdateChrono();
+        });
+
+        RegisterUInt("CLOCK_ELAPSED_TIME_SEC", (ctrl, v) =>
+        {
+            _elapsedSec = F16C_Gauges.ToDialUnits(v, ctrl.MaxValue, 60);
+            UpdateChrono();
+        });
+    }
+
+    private void UpdateClock()
+    {
+        FlightDeck.ClockUtcTime = $"{_clockH:D2}{_clockMin:D2}{_clockSec:D2}";
+        if (HasCdu) RenderNav();
+    }
+
+    private void UpdateChrono()
+    {
+        FlightDeck.ClockChrono = $"{_elapsedMin:D2}{_elapsedSec:D2}";
+        if (HasCdu) RenderNav();
     }
 
     private void RegisterMach()

@@ -44,18 +44,6 @@ internal partial class F16C_Listener
     private int    _elapsedMin;
     private int    _elapsedSec;
 
-    private void UpdateClock()
-    {
-        FlightDeck.ClockUtcTime = $"{_clockH:D2}{_clockMin:D2}{_clockSec:D2}";
-        RenderNav();
-    }
-
-    private void UpdateChrono()
-    {
-        FlightDeck.ClockChrono = $"{_elapsedMin:D2}{_elapsedSec:D2}";
-        RenderNav();
-    }
-
     private void RegisterNavControls()
     {
         RegisterUInt("STANDBY_COMPASS_HEADING", v =>
@@ -185,31 +173,6 @@ internal partial class F16C_Listener
         {
             _fuelLow = v == 1;
             RenderNav();
-        });
-
-        RegisterUInt("CLOCK_CURRTIME_H", (ctrl, v) =>
-        {
-            _clockH = F16C_Gauges.ToClockHour(v, ctrl.MaxValue);
-            UpdateClock();
-        });
-
-        RegisterUInt("CLOCK_CURRTIME_MS", (ctrl, v) =>
-        {
-            // The clock has no seconds hand: the seconds are how far the minute hand is past its mark.
-            (_clockMin, _clockSec) = Math.DivRem(F16C_Gauges.ToDialUnits(v, ctrl.MaxValue, 3600), 60);
-            UpdateClock();
-        });
-
-        RegisterUInt("CLOCK_ELAPSED_TIME_M", (ctrl, v) =>
-        {
-            _elapsedMin = F16C_Gauges.ToDialUnits(v, ctrl.MaxValue, 60);
-            UpdateChrono();
-        });
-
-        RegisterUInt("CLOCK_ELAPSED_TIME_SEC", (ctrl, v) =>
-        {
-            _elapsedSec = F16C_Gauges.ToDialUnits(v, ctrl.MaxValue, 60);
-            UpdateChrono();
         });
 
         RegisterStr("EHSI_COURSE", s =>
