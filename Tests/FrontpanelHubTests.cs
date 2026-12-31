@@ -25,6 +25,7 @@ public class FrontpanelHubTests
     {
         public Action? OnInvalidate;
         public int Rendered;
+        public int Blanked;
         public FlightDeckState? Model;
 
         public FakeRenderer() : base(new FakeAdapter(), manageLighting: true) { }
@@ -37,6 +38,7 @@ public class FrontpanelHubTests
 
         public override void OnAttach(FlightDeckState model) => Model = model;
         public override void OnDetach() => Model = null;
+        public override void BlankPanel() => Blanked++;
         public override void RenderDisplay(FlightDeckState model) { }
         public override void RenderLeds(FlightDeckState model) => Rendered++;
     }
@@ -70,6 +72,10 @@ public class FrontpanelHubTests
         Assert.Equal(0, renderedDuringTheChange);
         Assert.Same(next, renderer.Model);
         Assert.DoesNotContain("reset", adapter.Calls);
+        Assert.Equal(0, renderer.Blanked);
+
+        hub.Detach();
+        Assert.Equal(1, renderer.Blanked);
     }
 
     private readonly Dictionary<IFrontpanelAdapter, FakeRenderer> _renderers = new();

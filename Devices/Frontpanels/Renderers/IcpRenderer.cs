@@ -29,7 +29,7 @@ internal class IcpRenderer : FrontpanelRenderer
     /// The hub only resets the panel when it manages the lighting. Without that, the last page
     /// would stay on the screen after the mission.
     /// </summary>
-    public override void OnDetach()
+    public override void BlankPanel()
     {
         if (!_mayShowAFrame) return;
 

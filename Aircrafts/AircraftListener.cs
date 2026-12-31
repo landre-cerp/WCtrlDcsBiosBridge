@@ -256,14 +256,13 @@ internal abstract class AircraftListener : IDcsBiosListener, IDisposable
     internal void AttachCdu(CduSession session)
     {
         cdu = session ?? throw new ArgumentNullException(nameof(session));
-        cdu.PrepareScreen(ScreenSize, DisplayGreenRgb);
+        cdu.RequestScreen(ScreenSize, DisplayGreenRgb);
 
         // The default page is built by a field initialiser, before the panel is known,
         // so it carries the default grid. Rebuild it if this panel runs another one.
-        var deviceScreen = cdu.Device.Screen;
+        var size = cdu.ScreenSize;
         if (pages.TryGetValue(DEFAULT_PAGE, out var existing)
-            && (existing.ColumnCount != deviceScreen.ColumnCount
-                || existing.LineCount != deviceScreen.LineCount))
+            && (existing.ColumnCount != size.Columns || existing.LineCount != size.Lines))
         {
             pages[DEFAULT_PAGE] = NewPage();
         }
@@ -635,10 +634,13 @@ internal abstract class AircraftListener : IDcsBiosListener, IDisposable
     /// driving a wider CDU would otherwise compose into a 24 column buffer and lose
     /// its last column on the way to the device.
     /// </summary>
-    private Screen NewPage() =>
-        cdu == null
-            ? new Screen()
-            : new Screen(cdu.Device.Screen.LineCount, cdu.Device.Screen.ColumnCount);
+    private Screen NewPage()
+    {
+        if (cdu == null) return new Screen();
+
+        var (lines, columns) = cdu.ScreenSize;
+        return new Screen(lines, columns);
+    }
 
     protected Compositor GetCompositor(string pageName)
     {

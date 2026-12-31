@@ -68,6 +68,9 @@ internal sealed class CduSession : DeviceSession
     private readonly TimeProvider _time;
     private long? _fontSentAt;
 
+    /// <summary>What the next aircraft wants, until its first page is drawn.</summary>
+    private ((int Lines, int Columns) Size, string GreenRgb)? _pendingScreen;
+
     public ICdu Device { get; }
     public override ICdu Cdu => Device;
     public CduRenderState State { get; } = new();
@@ -91,7 +94,7 @@ internal sealed class CduSession : DeviceSession
     /// <summary>
     /// Clears the panel for a screen of the bridge's own, undoing whatever the last aircraft
     /// set up. Nothing is sent to the display, which keeps the old page until the caller draws
-    /// the new one: that is what makes the change flicker-free.
+    /// the new one. Only leaving another grid, the C-130J's, blanks it: the driver does.
     /// </summary>
     public void BeginScene(bool manageLighting)
     {
@@ -99,30 +102,51 @@ internal sealed class CduSession : DeviceSession
         {
             Device.Output.Clear();
             Device.Screen.Clear();
-            PrepareScreen(size: null, greenRgb: null, refreshDisplay: false);
+            _pendingScreen = null;
+            SetUpScreen(Device.DefaultScreenSize, Palette.DefaultGreenRgb);
 
             Device.Leds.TurnAllOn(false);
             Device.RefreshLeds();
             State.ForgetLeds();
 
+            // A brightness the last aircraft had no time to show is not for this scene.
+            State.BrightnessDirty = false;
             if (manageLighting) SetBrightness(100, 100, 100);
         }
     }
 
     /// <summary>
-    /// Sets the grid and the green, null being the panel's own. The panel outlives whoever
-    /// draws on it, so both are set every time rather than inherited from the last one.
+    /// Asks for a grid and a green, null being the panel's own. The panel outlives whoever
+    /// draws on it, so both are set every time rather than inherited from the last one. They
+    /// wait for the first page: the driver blanks the panel on changing grid, and that page can
+    /// be held back for seconds by its font.
     /// </summary>
-    public void PrepareScreen((int Lines, int Columns)? size, string? greenRgb, bool refreshDisplay = true)
+    public void RequestScreen((int Lines, int Columns)? size, string? greenRgb)
     {
         lock (State.SyncRoot)
         {
-            var (lines, columns) = size ?? Device.DefaultScreenSize;
-            Device.SetScreenSize(lines, columns);
-
-            Device.Palette.Green.CopyFrom(PaletteColour.Parse(greenRgb ?? Palette.DefaultGreenRgb));
-            Device.RefreshPalette(forceDisplayRefresh: refreshDisplay);
+            _pendingScreen = (size ?? Device.DefaultScreenSize, greenRgb ?? Palette.DefaultGreenRgb);
         }
+    }
+
+    /// <summary>The grid pages must be built for, including one not on the panel yet.</summary>
+    public (int Lines, int Columns) ScreenSize
+    {
+        get
+        {
+            lock (State.SyncRoot)
+            {
+                return _pendingScreen?.Size ?? (Device.Screen.LineCount, Device.Screen.ColumnCount);
+            }
+        }
+    }
+
+    // The display is not refreshed: the caller is about to draw on it.
+    private void SetUpScreen((int Lines, int Columns) size, string greenRgb)
+    {
+        Device.SetScreenSize(size.Lines, size.Columns);
+        Device.Palette.Green.CopyFrom(PaletteColour.Parse(greenRgb));
+        Device.RefreshPalette(forceDisplayRefresh: false);
     }
 
     /// <summary>
@@ -183,17 +207,28 @@ internal sealed class CduSession : DeviceSession
     {
         lock (State.SyncRoot)
         {
-            if (State.FontDirty && State.Font != null)
-            {
-                // The page may rely on glyphs only its own font has, so it waits for it too.
-                if (IsTooSoonForAnotherFont) return;
+            var font = State.FontDirty ? State.Font : null;
 
-                SendFont(State.Font);
+            // The page may rely on glyphs only its own font has, so it waits for it too.
+            if (font != null && IsTooSoonForAnotherFont) return;
+
+            var newScreen = _pendingScreen;
+            if (newScreen is { } screen)
+            {
+                // Before the font, which is laid out for the grid.
+                SetUpScreen(screen.Size, screen.GreenRgb);
+                _pendingScreen = null;
+            }
+
+            if (font != null)
+            {
+                SendFont(font);
                 State.FontDirty = false;
             }
 
             Device.Screen.CopyFrom(source);
-            Device.RefreshDisplay();
+            // A new green has to be drawn even if the characters are the same.
+            Device.RefreshDisplay(skipDuplicateCheck: newScreen != null);
 
             if (State.BrightnessDirty)
             {
@@ -219,6 +254,7 @@ internal sealed class CduSession : DeviceSession
             Device.RefreshLeds();
             Device.RefreshDisplay();
             State.ForgetLeds();
+            State.BrightnessDirty = false;
 
             // Not ICdu.Cleanup: the driver takes its brightnesses in another order than the
             // interface names them.

@@ -109,12 +109,12 @@ public class IcpRendererTests
     {
         _ded.Lines[0] = "CNI";
         var renderer = Renderer(manageLighting: false);
-        renderer.OnDetach();
+        renderer.BlankPanel();
         Assert.Empty(_panel.Frames);
 
         renderer.RenderDisplay(_model);
-        renderer.OnDetach();
-        renderer.OnDetach();
+        renderer.BlankPanel();
+        renderer.BlankPanel();
 
         Assert.Equal(2, _panel.Frames.Count);
         Assert.All(_panel.Frames[1].Lines, line => Assert.True(string.IsNullOrEmpty(line)));
@@ -127,7 +127,7 @@ public class IcpRendererTests
         renderer.RenderDisplay(_model);
         _panel.Fails = true;
 
-        renderer.OnDetach();
+        renderer.BlankPanel();
 
         Assert.Equal(2, _panel.Frames.Count);
     }
@@ -141,7 +141,7 @@ public class IcpRendererTests
         Assert.Throws<IOException>(() => renderer.RenderDisplay(_model));
         _panel.Fails = false;
 
-        renderer.OnDetach();
+        renderer.BlankPanel();
 
         Assert.Equal(2, _panel.Frames.Count);
         Assert.All(_panel.Frames[1].Lines, line => Assert.True(string.IsNullOrEmpty(line)));

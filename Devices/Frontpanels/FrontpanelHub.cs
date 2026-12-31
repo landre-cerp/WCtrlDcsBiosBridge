@@ -120,7 +120,7 @@ public class FrontpanelHub : IDisposable
             if (panel == null) return;
 
             _panels.Remove(panel);
-            panel.Renderer?.OnDetach();
+            LetGoOf(panel);
 
             if (_panels.Count > 0) return;
             _renderTimer.Stop();
@@ -157,7 +157,7 @@ public class FrontpanelHub : IDisposable
             }
 
             _model = null;
-            foreach (var panel in _panels) panel.Renderer?.OnDetach();
+            foreach (var panel in _panels) LetGoOf(panel);
         }
     }
 
@@ -177,6 +177,12 @@ public class FrontpanelHub : IDisposable
 
             if (_panels.Count > 0) _renderTimer.Start();
         }
+    }
+
+    private static void LetGoOf(Panel panel)
+    {
+        panel.Renderer?.OnDetach();
+        panel.Renderer?.BlankPanel();
     }
 
     // Runs under the render lock.
@@ -252,7 +258,7 @@ public class FrontpanelHub : IDisposable
 
             // The panels outlive this hub (the next bridge start hands them to a new one), so
             // their key events must be let go of or each key would be handled once per hub.
-            foreach (var panel in _panels) panel.Renderer?.OnDetach();
+            foreach (var panel in _panels) LetGoOf(panel);
         }
 
         _renderTimer.Dispose();

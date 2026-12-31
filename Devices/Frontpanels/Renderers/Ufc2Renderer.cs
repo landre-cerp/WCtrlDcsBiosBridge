@@ -25,7 +25,7 @@ internal class Ufc2Renderer : FrontpanelRenderer
     /// The hub only resets the panel when it manages the lighting. Without that, the last
     /// frame would stay on the displays after the mission.
     /// </summary>
-    public override void OnDetach()
+    public override void BlankPanel()
     {
         if (!_mayShowAFrame) return;
 

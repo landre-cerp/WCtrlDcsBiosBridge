@@ -41,9 +41,10 @@ public class CduResetTests
     {
         var (cdu, fake) = NewCdu();
         var session = Session(cdu);
-        session.PrepareScreen((14, 25), "112233");
+        session.RequestScreen((14, 25), "112233");
         session.State.LedFail = true;
-        session.RenderLeds();
+        session.Render(new Screen(14, 24));
+        Assert.Equal((14, 25), fake.ScreenSizes[^1]);
 
         session.BeginScene(manageLighting: true);
 
@@ -69,6 +70,39 @@ public class CduResetTests
         Assert.DoesNotContain(nameof(ICdu.RefreshBrightnesses), fake.Calls);
         Assert.Null(fake.Set(nameof(ICdu.BacklightBrightnessPercent)));
         Assert.Null(fake.Set(nameof(ICdu.DisplayBrightnessPercent)));
+    }
+
+    /// <summary>Changing grid blanks the panel, and the font can hold the page back for seconds.</summary>
+    [Fact]
+    public void ANewGrid_WaitsForThePageItIsFor()
+    {
+        var (cdu, fake) = NewCdu();
+        var session = Session(cdu);
+        session.SendDefaultFontIfNoneWasSent();
+        session.State.Font = new McduFontFile();
+        session.State.FontDirty = true;
+
+        session.RequestScreen((14, 25), null);
+        session.Render(new Screen(14, 25));
+
+        Assert.Empty(fake.ScreenSizes);
+        Assert.Equal((14, 25), session.ScreenSize);
+    }
+
+    /// <summary>The state outlives the bridge run that wrote it.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ABrightnessNeverShown_IsForgotten(bool closing)
+    {
+        var (cdu, _) = NewCdu();
+        var session = Session(cdu);
+        session.State.BrightnessDirty = true;
+
+        if (closing) session.Close(null);
+        else session.BeginScene(manageLighting: false);
+
+        Assert.False(session.State.BrightnessDirty);
     }
 
     [Theory]
