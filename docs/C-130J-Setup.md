@@ -53,6 +53,19 @@ caution and EXEC on the CDU, and the PAP3 and FCU legends. Every lamp the module
 FAIL, DSPY and OFSET on each CNI, the mode annunciators, and the rest of the 126 — is offered
 in **LED mapping**, to bind to whichever LED you like.
 
+## The AGP32 clock
+
+The export script reads the times off the PFD:
+
+| Display | Shows |
+|---|---|
+| Clock | GMT, in 24-hour format |
+| CHR | The pilot's stopwatch, minutes and seconds, while the cockpit shows it |
+| ET | The stopwatch's hours and minutes, from one hour on |
+
+If only the copilot's side shows a PFD, the stopwatch comes from the pilot's HUD. Without the live
+data export, with an export script older than the app, or with no PFD lit, the three stay blank.
+
 ## The PAP3 and FCU displays
 
 The windows show what the crew has **selected**, read off the PFD by the export script:

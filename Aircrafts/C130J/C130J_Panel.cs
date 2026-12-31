@@ -5,7 +5,8 @@ namespace WCtrlDcsBiosBridge.Aircrafts.C130J;
 
 /// <summary>
 /// Chooses what the autopilot panels show: the values selected on the PFD when the live export
-/// sends them, the aircraft's own from DCS-BIOS otherwise.
+/// sends them, the aircraft's own from DCS-BIOS otherwise. The clock only comes from the PFD:
+/// DCS-BIOS has the mission's local time, not the GMT the crew sees.
 /// </summary>
 internal sealed class C130J_Panel(FlightDeckState flightDeck)
 {
@@ -64,6 +65,16 @@ internal sealed class C130J_Panel(FlightDeckState flightDeck)
         flightDeck.VerticalSpeed = feetPerMinute;
         flightDeck.PltCourse = selected?.Course;
         flightDeck.BaroPressure = selected?.Baro;
+        ShowClock(selected?.Gmt, selected?.Stopwatch);
+    }
+
+    private void ShowClock(string? gmt, string? stopwatch)
+    {
+        var pastAnHour = stopwatch?.Length == 6;
+
+        flightDeck.ClockUtcTime = gmt;
+        flightDeck.ClockChrono = pastAnHour ? stopwatch![2..] : stopwatch;
+        flightDeck.ClockElapsedTime = pastAnHour ? stopwatch![..4] : null;
     }
 
     private void Update(Action change)

@@ -441,12 +441,13 @@ end
 --
 -- The PFD shows every value the crew selects: reference airspeed, altitude and heading, the
 -- course and the altimeter setting. DCS-BIOS only carries the one reference its panel displays.
+-- It also shows the GMT time and the stopwatch, which DCS-BIOS does not carry at all.
 --
 -- Element names are GUIDs, so values are found by their place and their width: once past the
 -- altimeter setting, the only plain numbers outside a container are the selected altitude, drawn
 -- "%5.f", and the reference airspeed, drawn "%3.f". Any display can show a PFD. The references
--- are common to both sides; the altimeter setting and the course are not, so when the pilot's
--- displays show no PFD those two come from the pilot's HUD.
+-- are common to both sides; the altimeter setting, the course and the stopwatch are not, so when
+-- the pilot's displays show no PFD those three come from the pilot's HUD.
 -- ---------------------------------------------------------------------------
 
 local PILOT_DISPLAYS   = { 0, 1 }
@@ -462,6 +463,13 @@ local function trim(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end
 --- "29.92" gives 2992 and "1013" gives 1013.
 local function read_baro(text)
     return tonumber((trim(text):gsub("%.", "")))
+end
+
+--- The digits of a time: "1830:00" gives "183000" and "01:45" gives "0145"; nil for anything else.
+--- The HUD pads its time to go with spaces, which tells it from the stopwatch.
+local function read_time(text)
+    local first, seconds = text:match("^(%d%d%d?%d?):(%d%d)$")
+    if first and #first ~= 3 then return first .. seconds end
 end
 
 local function read_pfd_course(children)
@@ -487,11 +495,21 @@ local function read_pfd(id)
     if not ok or not nodes then return nil end
 
     local out, course, baro_at = nil, nil, nil
+    local gmt, stopwatch = nil, nil
     for i, node in ipairs(nodes) do
         if node.c then
             course = course or read_pfd_course(node.c)
             if out then out.hdg = out.hdg or read_pfd_heading(node.c) end
         elseif not out then
+            -- Both times come before the altimeter setting: GMT, always with its hours, then the
+            -- stopwatch while it is shown.
+            local time = read_time(node.v)
+            if time and gmt then
+                stopwatch = stopwatch or time
+            elseif time and #time == 6 then
+                gmt = time
+            end
+
             local unit = trim(node.v)
             if (unit == "IN HG" or unit == "MB") and nodes[i + 1] then
                 baro_at = i + 1
@@ -506,7 +524,7 @@ local function read_pfd(id)
         end
     end
 
-    if out then out.crs = course end
+    if out then out.crs, out.gmt, out.chr = course, gmt, stopwatch end
     return out
 end
 
@@ -517,22 +535,23 @@ local function first_pfd(ids)
     end
 end
 
---- The pilot's altimeter setting and course off the HUD, nil when it is dark.
+--- The pilot's altimeter setting, course and stopwatch off the HUD, nil when it is dark.
 local function read_hud()
     local ok, nodes = pcall(parse_indication_tree, PILOT_HUD)
-    if not ok or not nodes or not find_named(nodes, "pilot_glass") then return nil, nil end
+    if not ok or not nodes or not find_named(nodes, "pilot_glass") then return nil, nil, nil end
 
-    local baro, course
+    local baro, course, stopwatch
     for _, node in ipairs(nodes) do
         if node.v:match("^%d%d%.%d%d$") or node.v:match("^1%d%d%d$") or node.v:match("^[89]%d%d$") then
             baro = read_baro(node.v)
         end
         course = course or tonumber(node.v:match("^CRS (%d%d%d)$"))
+        stopwatch = stopwatch or read_time(node.v)
     end
 
     -- The same dummy 360 as on the PFD, given away here by the missing deviation scale.
     if course == 360 and not find_named(nodes, "LDI_localizer_scale") then course = nil end
-    return baro, course
+    return baro, course, stopwatch
 end
 
 local function read_panel(model_time)
@@ -542,7 +561,7 @@ local function read_panel(model_time)
     panel_value = first_pfd(PILOT_DISPLAYS)
     if not panel_value then
         panel_value = first_pfd(COPILOT_DISPLAYS)
-        if panel_value then panel_value.baro, panel_value.crs = read_hud() end
+        if panel_value then panel_value.baro, panel_value.crs, panel_value.chr = read_hud() end
         -- An empty table would be encoded as a list.
         if panel_value and next(panel_value) == nil then panel_value = nil end
     end
