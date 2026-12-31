@@ -1,6 +1,5 @@
-using Newtonsoft.Json;
-using WCtrlDcsBiosBridge.Aircrafts;
 using WCtrlDcsBiosBridge.Devices;
+using WCtrlDcsBiosBridge.Devices.Cdu;
 using WCtrlDcsBiosBridge.Devices.Frontpanels;
 using WwDevicesDotNet;
 
@@ -126,25 +125,11 @@ internal sealed class CduTester : DeviceTester
     protected override void SendPattern()
     {
         DeviceTestPattern.FillScreen(_cdu.Screen, DeviceName);
-        SendFontIfNoneWasSent();
+        CduFonts.SendDefaultIfNoneWasSent(_cdu, TimeProvider.System);
         _cdu.Leds.TurnAllOn(true);
         SetLights(true);
         _cdu.RefreshDisplay(skipDuplicateCheck: true);
         _cdu.RefreshLeds(skipDuplicateCheck: true);
-    }
-
-    /// <summary>
-    /// The panels lose their glyphs with the power and then draw no text at all. Only sent when
-    /// this connection has sent none: fonts uploaded in close succession corrupt the glyphs.
-    /// </summary>
-    private void SendFontIfNoneWasSent()
-    {
-        if (_cdu.GlyphPixelWidth > 0) return;
-
-        var path = AircraftListener.ResolveFontForPanel(AircraftRegistry.A10C.FontFile, _cdu.MaxGlyphHeight);
-        var font = JsonConvert.DeserializeObject<McduFontFile>(File.ReadAllText(path))
-                   ?? throw new InvalidDataException($"Empty font file: {path}");
-        _cdu.UseFont(font, useFullWidth: true);
     }
 
     protected override void SetLights(bool on)

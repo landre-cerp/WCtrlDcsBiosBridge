@@ -75,6 +75,7 @@ internal class CduDeviceContext : IDisposable
     public void ShowWaitingScreen(string? unsupportedName = null, string? dcsBiosVersion = null)
     {
         ResetIfLightingManaged();
+        cduContext.SendDefaultFontIfNoneWasSent();
 
         var version = AppVersionProvider.GetAppVersion();
         var dcsBios = string.IsNullOrEmpty(dcsBiosVersion) ? "--.--" : dcsBiosVersion;
@@ -110,6 +111,7 @@ internal class CduDeviceContext : IDisposable
     public void ShowSeatSelectionScreen(AircraftDescriptor descriptor)
     {
         ResetIfLightingManaged();
+        cduContext.SendDefaultFontIfNoneWasSent();
 
         var version = AppVersionProvider.GetAppVersion();
         Mcdu.Output.Clear().Green()

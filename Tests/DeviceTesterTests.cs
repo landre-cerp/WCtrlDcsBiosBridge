@@ -54,6 +54,7 @@ public class DeviceTesterTests
             {
                 case "get_Screen": return _screen;
                 case "get_Leds": return _leds;
+                case "get_Output": return new Compositor(_screen);
                 case "get_MaxGlyphHeight": return 32;
                 case "get_GlyphPixelWidth": return Font?.GlyphFullWidth ?? 0;
                 case nameof(ICdu.UseFont): Font = (McduFontFile)args![0]!; break;

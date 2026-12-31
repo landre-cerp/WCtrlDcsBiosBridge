@@ -53,10 +53,29 @@ public bool BrightnessDirty { get; set; } = false;
 internal sealed class CduRenderer
 {
     private readonly ICdu _device;
+    private readonly TimeProvider _time;
 
-    public CduRenderer(ICdu device)
+    public CduRenderer(ICdu device, TimeProvider? time = null)
     {
         _device = device;
+        _time = time ?? TimeProvider.System;
+    }
+
+    /// <summary>Makes sure the panel can draw text before an aircraft has sent its font.</summary>
+    public void SendDefaultFontIfNoneWasSent(CduRenderState state)
+    {
+        lock (state.SyncRoot)
+        {
+            try
+            {
+                CduFonts.SendDefaultIfNoneWasSent(_device, _time);
+            }
+            catch (Exception ex)
+            {
+                // Costs the text of the waiting screen, not the bridge.
+                App.Logger.Error(ex, "Failed to send the default font");
+            }
+        }
     }
 
     /// <summary>
@@ -94,7 +113,10 @@ internal sealed class CduRenderer
         {
             if (state.FontDirty && state.Font != null)
             {
-                _device.UseFont(state.Font, true);
+                // The page may rely on glyphs only its own font has, so it waits for it too.
+                if (CduFonts.IsTooSoonForAnother(_device, _time)) return;
+
+                CduFonts.Send(_device, state.Font, _time);
                 state.FontDirty = false;
             }
 
@@ -153,6 +175,8 @@ internal sealed class AircraftCduContext
     }
 
     public void Render(Screen screen) => _renderer.Render(screen, State);
+
+    public void SendDefaultFontIfNoneWasSent() => _renderer.SendDefaultFontIfNoneWasSent(State);
 
     /// <summary>Pushes the annunciators alone, on the LED tick.</summary>
     public void RenderLeds() => _renderer.RenderLeds(State);
