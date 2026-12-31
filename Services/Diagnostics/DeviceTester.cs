@@ -125,7 +125,7 @@ internal sealed class CduTester : DeviceTester
     protected override void SendPattern()
     {
         DeviceTestPattern.FillScreen(_cdu.Screen, DeviceName);
-        CduFonts.SendDefaultIfNoneWasSent(_cdu);
+        CduFonts.SendDefaultIfNoneWasSent(_cdu, TimeProvider.System);
         _cdu.Leds.TurnAllOn(true);
         SetLights(true);
         _cdu.RefreshDisplay(skipDuplicateCheck: true);

@@ -54,7 +54,6 @@ internal sealed class CduRenderer
 {
     private readonly ICdu _device;
     private readonly TimeProvider _time;
-    private long? _fontSentAt;
 
     public CduRenderer(ICdu device, TimeProvider? time = null)
     {
@@ -69,7 +68,7 @@ internal sealed class CduRenderer
         {
             try
             {
-                if (CduFonts.SendDefaultIfNoneWasSent(_device)) _fontSentAt = _time.GetTimestamp();
+                CduFonts.SendDefaultIfNoneWasSent(_device, _time);
             }
             catch (Exception ex)
             {
@@ -78,9 +77,6 @@ internal sealed class CduRenderer
             }
         }
     }
-
-    private bool IsTooSoonForAnotherFont =>
-        _fontSentAt is { } sentAt && _time.GetElapsedTime(sentAt) < CduFonts.MinimumInterval;
 
     /// <summary>
     /// Pushes the annunciators, if any of them moved. Runs on its own tick, far more often
@@ -118,10 +114,9 @@ internal sealed class CduRenderer
             if (state.FontDirty && state.Font != null)
             {
                 // The page may rely on glyphs only its own font has, so it waits for it too.
-                if (IsTooSoonForAnotherFont) return;
+                if (CduFonts.IsTooSoonForAnother(_device, _time)) return;
 
-                _device.UseFont(state.Font, true);
-                _fontSentAt = _time.GetTimestamp();
+                CduFonts.Send(_device, state.Font, _time);
                 state.FontDirty = false;
             }
 

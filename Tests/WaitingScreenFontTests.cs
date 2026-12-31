@@ -1,6 +1,7 @@
 using System.Reflection;
 using WCtrlDcsBiosBridge.Config;
 using WCtrlDcsBiosBridge.Devices.Cdu;
+using WCtrlDcsBiosBridge.Services.Diagnostics;
 using WwDevicesDotNet;
 using Xunit;
 
@@ -59,6 +60,19 @@ public class WaitingScreenFontTests
         renderer.Render(new Screen(14, 24), state);
         Assert.Same(aircraftFont, fake.Font);
         Assert.Contains(nameof(ICdu.RefreshDisplay), fake.Calls);
+    }
+
+    [Fact]
+    public void AircraftFont_WaitsAfterTheDeviceTestToo()
+    {
+        var (cdu, fake) = NewCdu();
+        using (var tester = new CduTester(cdu, "PFP")) tester.LightAll();
+
+        var state = new CduRenderState { Font = new McduFontFile(), FontDirty = true };
+        new CduRenderer(cdu).Render(new Screen(14, 24), state);
+
+        Assert.Equal(1, FontsSent(fake));
+        Assert.True(state.FontDirty);
     }
 
     [Fact]
