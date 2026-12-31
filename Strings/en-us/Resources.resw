@@ -207,6 +207,7 @@
   <data name="TurnOffBacklightsOption" xml:space="preserve"><value>Turn Off Backlights (brightness → 0 %)</value></data>
   <data name="TurnOffMarkersOption" xml:space="preserve"><value>Turn Off Markers (LEDs)</value></data>
   <data name="DisabledWhileInUseA10CBadge" xml:space="preserve"><value>Disabled while in use</value></data>
+  <data name="DisabledWhileInUseAJS37Badge" xml:space="preserve"><value>Disabled while in use</value></data>
   <data name="DisabledWhileInUseFA18CBadge" xml:space="preserve"><value>Disabled while in use</value></data>
   <data name="DisabledWhileInUseF14Badge" xml:space="preserve"><value>Disabled while in use</value></data>
   <data name="DisabledWhileInUseF16CBadge" xml:space="preserve"><value>Disabled while in use</value></data>
@@ -218,6 +219,8 @@
   <data name="EnablePerfPagesOption" xml:space="preserve"><value>Enable Performance Pages</value></data>
   <data name="AlignCduBottomOption" xml:space="preserve"><value>Align CDU Display to Bottom</value></data>
   <data name="DisplayCmsOption" xml:space="preserve"><value>Display CMS on CDU</value></data>
+  <data name="DisplayWeaponSelectorsOption" xml:space="preserve"><value>Display weapon and interval selectors on CDU</value></data>
+  <data name="DisplayMasterModeOption" xml:space="preserve"><value>Display master mode on CDU</value></data>
   <data name="IfeiPageNavHeader" xml:space="preserve"><value>IFEI page navigation keys</value></data>
   <data name="ShowIfeiKeyLabel" xml:space="preserve"><value>Show IFEI Key:</value></data>
   <data name="ShowUfcKeyLabel" xml:space="preserve"><value>Show UFC Key:</value></data>

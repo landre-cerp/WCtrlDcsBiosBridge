@@ -1,3 +1,4 @@
+using WCtrlDcsBiosBridge.Aircrafts.AJS37;
 using WCtrlDcsBiosBridge.Aircrafts.C130J;
 using WCtrlDcsBiosBridge.Aircrafts.F14;
 using WCtrlDcsBiosBridge.Aircrafts.UH1H;
@@ -123,6 +124,11 @@ internal static class AircraftRegistry
         new[] { "C-130J" },
         c => new C130J_Listener(c.Options, c.IsPilot));
 
+    public static readonly AircraftDescriptor AJS37 = new(
+        8, "AJS-37", "AJS37.json", "Resources/ajs37-font-23x31.json", false,
+        new[] { "AJS37" },
+        c => new AJS37_Listener(c.Options));
+
     /// <summary>
     /// Registry order is menu order. It is also match order for
     /// <see cref="FindByDcsBiosName"/>, which matches on prefix: "F-14BU" also starts
@@ -130,7 +136,7 @@ internal static class AircraftRegistry
     /// </summary>
     public static readonly IReadOnlyList<AircraftDescriptor> All = new[]
     {
-        A10C, AH64D, FA18C, CH47, F15E, M2000C, F16C, OH58D, UH1H, F14BU, F14B, C130J
+        A10C, AH64D, FA18C, CH47, F15E, M2000C, F16C, OH58D, UH1H, F14BU, F14B, C130J, AJS37
     };
 
     public static AircraftDescriptor Find(int moduleId) =>

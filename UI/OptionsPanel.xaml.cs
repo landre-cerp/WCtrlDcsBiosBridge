@@ -37,6 +37,7 @@ public partial class OptionsPanel : UserControl
         _aircraftSections = new[]
         {
             (new[] { "A-10C" }, A10CSection, A10CBadge),
+            (new[] { "AJS-37" }, AJS37Section, AJS37Badge),
             (new[] { "F/A-18C" }, FA18CSection, FA18CBadge),
             (new[] { "F-14B", "F-14B(U)" }, F14Section, F14Badge),
             (new[] { "F-16C" }, F16CSection, F16CBadge),
@@ -118,6 +119,10 @@ public partial class OptionsPanel : UserControl
         NextPageKeyLabel.Text = Strings.Get("NextPageKeyLabel");
         PrevPageKeyLabel.Text = Strings.Get("PrevPageKeyLabel");
         ForwardCduKeysOption.Content = Strings.Get("ForwardCduKeysOption");
+
+        DisabledWhileInUseAJS37Badge.Text = Strings.Get("DisabledWhileInUseAJS37Badge");
+        DisplayWeaponSelectorsOption.Content = Strings.Get("DisplayWeaponSelectorsOption");
+        DisplayMasterModeOption.Content = Strings.Get("DisplayMasterModeOption");
 
         DisabledWhileInUseFA18CBadge.Text = Strings.Get("DisabledWhileInUseFA18CBadge");
         IfeiPageNavHeader.Text = Strings.Get("IfeiPageNavHeader");

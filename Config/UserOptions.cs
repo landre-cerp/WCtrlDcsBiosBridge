@@ -47,6 +47,7 @@ public class UserOptions
     // To add an aircraft's options: add one property here and one options class.
 
     public A10COptions A10C { get; set; } = new();
+    public AJS37Options AJS37 { get; set; } = new();
     public FA18COptions FA18C { get; set; } = new();
     public F16COptions F16C { get; set; } = new();
     public F14Options F14 { get; set; } = new();
@@ -82,6 +83,16 @@ public class A10COptions
     /// <see cref="EnablePerfPages"/>.
     /// </summary>
     public bool ForwardCduKeysToSim { get; set; }
+}
+
+/// <summary>AJS-37 CDU options.</summary>
+public class AJS37Options
+{
+    /// <summary>Show the weapon and interval selectors on the CDU.</summary>
+    public bool DisplayWeaponSelectors { get; set; } = true;
+
+    /// <summary>Show the master mode on the CDU.</summary>
+    public bool DisplayMasterMode { get; set; } = true;
 }
 
 /// <summary>F/A-18C IFEI/UFC page options.</summary>
