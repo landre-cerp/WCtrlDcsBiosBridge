@@ -45,7 +45,7 @@ public sealed class DeviceRegistryTests : IDisposable
             ? throw new IOException("busy")
             : Task.FromResult<DeviceSession?>(new FakeSession(id));
 
-        _registry = new DeviceRegistry(() => _bus.ToList(), id => _connect(id), Wait, () => new CloseResetOptions(true, true));
+        _registry = new DeviceRegistry(() => _bus.ToList(), id => _connect(id), Wait, () => new CloseResetOptions(true, true), post: action => action());
         _registry.Added += d => _log.Add($"+{d.DeviceId.DeviceUser}");
         _registry.Removed += d => _log.Add($"-{d.DeviceId.DeviceUser}");
         _registry.ConnectFailed += (id, _) => _log.Add($"!{id.DeviceUser}");
@@ -122,9 +122,13 @@ public sealed class DeviceRegistryTests : IDisposable
         await _registry.StartAsync();
         var first = (FakeSession)_registry.Devices[0];
         _log.Clear();
+        var synced = new TaskCompletionSource();
+        _registry.Synced += _ => synced.TrySetResult();
 
+        // Nothing else asks for a sync: the driver may notice after the bus has settled.
         first.Disconnect();
-        await _registry.SyncAsync();
+        first.Disconnect();
+        await synced.Task.WaitAsync(TimeSpan.FromSeconds(10));
 
         Assert.Equal(["-Captain", "+Captain", "synced 1"], _log);
         Assert.True(first.Disposed);
@@ -200,8 +204,10 @@ public sealed class DeviceRegistryTests : IDisposable
         var sync = _registry.SyncAsync();
         await connecting.Task;
 
-        _registry.Dispose();
+        var closing = Task.Run(_registry.Dispose);
+        Assert.True(SpinWait.SpinUntil(() => connected.Disposed, TimeSpan.FromSeconds(10)));
         arrival.SetResult(late);
+        await closing;
         await sync;
 
         Assert.All([connected, late], s => Assert.True(s.Closed && s.Disposed));
@@ -227,6 +233,24 @@ public sealed class DeviceRegistryTests : IDisposable
             Assert.False(hanging.Closed);
         }
         finally { stuck.Set(); }
+    }
+
+    /// <summary>The bridge did not stop in time and may still be writing.</summary>
+    [Fact]
+    public async Task Dispose_LeavesTheDevicesToTheirUserUntilItIsDone()
+    {
+        _bus.Add(Captain);
+        await _registry.StartAsync();
+        var session = (FakeSession)_registry.Devices[0];
+        _registry.CloseTimeout = TimeSpan.FromMilliseconds(100);
+        var bridge = new TaskCompletionSource();
+
+        _registry.Dispose(bridge.Task);
+        Assert.False(session.Closed || session.Disposed);
+
+        bridge.SetException(new IOException());
+        Assert.True(SpinWait.SpinUntil(() => session.Disposed, TimeSpan.FromSeconds(10)));
+        Assert.True(session.Closed);
     }
 
     [Fact]

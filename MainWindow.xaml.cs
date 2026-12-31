@@ -166,7 +166,7 @@ public partial class MainWindow : Window, IDisposable, INotifyPropertyChanged
 
     private bool CanStartBridge()
     {
-        return IsConfigValid() && devices.Count > 0 && !IsBridgeLoopActive;
+        return !_firstSync && IsConfigValid() && devices.Count > 0 && !IsBridgeLoopActive;
     }
 
     private bool ShouldAutoStart()
@@ -205,8 +205,8 @@ public partial class MainWindow : Window, IDisposable, INotifyPropertyChanged
     }
 
     /// <summary>
-    /// The bridge starts here rather than on the first device: with several CDUs, it has to
-    /// know them all to tell the seats apart.
+    /// The bridge starts here, or by hand from here on, rather than on the first device: with
+    /// several CDUs, it has to know them all to tell the seats apart.
     /// </summary>
     private void OnDevicesSynced(int added)
     {
@@ -218,6 +218,7 @@ public partial class MainWindow : Window, IDisposable, INotifyPropertyChanged
             ShowStatus(Strings.Get("Status_NoDevicesDetected"), true);
         _connectError = null;
         _firstSync = false;
+        UpdateStartButtonState();
 
         if (added == 0 || !ShouldAutoStart()) return;
 
@@ -226,6 +227,9 @@ public partial class MainWindow : Window, IDisposable, INotifyPropertyChanged
     }
 
     private bool _firstSync = true;
+
+    /// <summary>The loop of the last bridge, which may outlast it when a device hangs.</summary>
+    private Task _bridgeLoop = Task.CompletedTask;
 
     /// <summary>
     /// How long a removal waits for the bridge to let go of the device before disposing of it
@@ -419,7 +423,7 @@ public partial class MainWindow : Window, IDisposable, INotifyPropertyChanged
 
     private async Task StartBridge()
     {
-        if (IsBridgeLoopActive || _deviceTestOpen) return;
+        if (_firstSync || IsBridgeLoopActive || _deviceTestOpen) return;
 
         if (!IsConfigValid())
         {
@@ -480,6 +484,7 @@ public partial class MainWindow : Window, IDisposable, INotifyPropertyChanged
         bridgeManager.Running -= OnBridgeRunning;
         bridgeManager.DcsBiosVersionChanged -= OnDcsBiosVersionChanged;
 
+        _bridgeLoop = bridgeManager.Loop;
         try { bridgeManager.Dispose(); }
         catch (Exception ex) { Logger.Error(ex, "Error disposing bridge manager"); }
 
@@ -578,7 +583,7 @@ public partial class MainWindow : Window, IDisposable, INotifyPropertyChanged
     private void ResetStartButton()
     {
         SetDetectedAircraft(null);
-        StartButton.IsEnabled = !IsBridgeLoopActive && devices.Count > 0 && IsConfigValid();
+        StartButton.IsEnabled = CanStartBridge();
         StartButton.Content = Strings.Get("StartButton_Start");
         _dcsBiosVersion = null;
         UpdateTitle();
@@ -644,7 +649,7 @@ public partial class MainWindow : Window, IDisposable, INotifyPropertyChanged
 
     private void UpdateStartButtonState()
     {
-        StartButton.IsEnabled = !IsBridgeLoopActive && IsConfigValid() && devices.Count > 0;
+        StartButton.IsEnabled = CanStartBridge();
         if (!IsBridgeLoopActive && !(StartButton.Content is string s && s.Length > 0))
         {
             StartButton.Content = Strings.Get("StartButton_Start");
@@ -777,20 +782,6 @@ public partial class MainWindow : Window, IDisposable, INotifyPropertyChanged
         // test lit them, so nobody else will turn them off.
         if (_deviceTestOpen) DeviceTestPanelControl.Abort();
 
-        if (bridgeManager != null)
-        {
-            try
-            {
-                if (bridgeManager.IsLoopActive) bridgeManager.Stop();
-            }
-            catch (Exception ex)
-            {
-                Logger.Error(ex, "Error stopping bridge during close");
-            }
-
-            DisposeBridgeManager();
-        }
-
         if (!_disposed)
         {
             Dispose();
@@ -812,8 +803,8 @@ public partial class MainWindow : Window, IDisposable, INotifyPropertyChanged
         {
             _uiSettings.ColorValuesChanged -= OnSystemPreferenceChanged;
             _shutdownCts.Cancel();
-            bridgeManager?.Dispose();
-            _registry.Dispose();
+            DisposeBridgeManager();
+            _registry.Dispose(_bridgeLoop);
             SaveUserSettings();
         }
 

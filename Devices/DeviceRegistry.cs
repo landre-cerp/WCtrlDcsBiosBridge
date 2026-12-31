@@ -49,6 +49,7 @@ internal sealed class DeviceRegistry : IDisposable
     private readonly Func<DeviceIdentifier, Task<DeviceSession?>> _connect;
     private readonly Func<CloseResetOptions?> _closeOptions;
     private readonly Func<TimeSpan, Task> _wait;
+    private readonly Action<Action> _post;
     private readonly DeviceWatcher? _watcher;
     private readonly CancellationTokenSource _disposing = new();
 
@@ -56,7 +57,15 @@ internal sealed class DeviceRegistry : IDisposable
     private readonly Dictionary<DeviceIdentifier, Failure> _failures = [];
     private Task _sync = Task.CompletedTask;
     private bool _syncAgain;
-    private bool _disposed;
+    private volatile bool _disposed;
+
+    /// <summary>
+    /// Settles who closes a session that connects as the registry is disposed of: its worker, or
+    /// <see cref="Dispose(Task)"/> once it has been handed over.
+    /// </summary>
+    private readonly object _handOver = new();
+    private DeviceSession? _arrived;
+    private Task _connecting = Task.CompletedTask;
 
     public IReadOnlyList<DeviceSession> Devices => _entries.Select(e => e.Session).ToList();
 
@@ -89,6 +98,7 @@ internal sealed class DeviceRegistry : IDisposable
         _find = DeviceManager.FindLocalSupportedDevices;
         _connect = id => DeviceManager.ConnectDeviceAsync(id, resetDevices: closeOptions() != null);
         _closeOptions = closeOptions;
+        _post = post;
         _wait = delay => Task.Delay(delay, _disposing.Token);
         _watcher = new DeviceWatcher();
         _watcher.Changed += () => post(() => _ = SyncAsync());
@@ -99,12 +109,14 @@ internal sealed class DeviceRegistry : IDisposable
         Func<IReadOnlyList<DeviceIdentifier>> find,
         Func<DeviceIdentifier, Task<DeviceSession?>> connect,
         Func<TimeSpan, Task> wait,
-        Func<CloseResetOptions?> closeOptions)
+        Func<CloseResetOptions?> closeOptions,
+        Action<Action> post)
     {
         _find = find;
         _connect = connect;
         _wait = wait;
         _closeOptions = closeOptions;
+        _post = post;
     }
 
     /// <summary>
@@ -182,23 +194,11 @@ internal sealed class DeviceRegistry : IDisposable
     {
         Raise(() => Connecting?.Invoke(id));
 
-        DeviceSession? session = null;
-        Exception? error = null;
-        try
-        {
-            session = await _connect(id);
-        }
-        catch (Exception ex)
-        {
-            error = ex;
-        }
-
-        if (_disposed)
-        {
-            // Too late for Dispose to have closed it.
-            if (session != null) CloseAndDispose(session);
-            return false;
-        }
+        var connecting = OpenAsync(id);
+        _connecting = connecting;
+        var (session, error) = await connecting;
+        if (_disposed) return false;
+        _arrived = null;
 
         if (session == null)
         {
@@ -210,11 +210,47 @@ internal sealed class DeviceRegistry : IDisposable
 
         _failures.Remove(id);
         var entry = new Entry(session);
-        session.Disconnected += (_, _) => entry.Lost = true;
+        session.Disconnected += (_, _) =>
+        {
+            if (entry.Lost) return;
+            entry.Lost = true;
+
+            // The driver can notice after the bus was last looked at.
+            _post(() => { if (!_disposed) _ = SyncAsync(); });
+        };
         _entries.Add(entry);
         Logger.Info($"Connected {session.DisplayName}");
         Raise(() => Added?.Invoke(session));
         return true;
+    }
+
+    /// <summary>
+    /// Connects, and closes the session at once if the registry is gone by then. That must not
+    /// need the registry's thread, which may be closing or gone too. Never throws.
+    /// </summary>
+    private async Task<(DeviceSession? Session, Exception? Error)> OpenAsync(DeviceIdentifier id)
+    {
+        try
+        {
+            var session = await _connect(id).ConfigureAwait(false);
+            if (session == null) return (null, null);
+
+            lock (_handOver)
+            {
+                if (!_disposed)
+                {
+                    _arrived = session;
+                    return (session, null);
+                }
+            }
+
+            CloseAndDispose(session);
+            return (null, null);
+        }
+        catch (Exception ex)
+        {
+            return (null, ex);
+        }
     }
 
     private async void RetryLater(DeviceIdentifier id)
@@ -285,18 +321,35 @@ internal sealed class DeviceRegistry : IDisposable
         catch (Exception ex) { Logger.Warn(ex, $"Error disposing {session.DisplayName}"); }
     }
 
-    /// <summary>Stops watching, then turns the devices off and disconnects them.</summary>
-    public void Dispose()
+    public void Dispose() => Dispose(Task.CompletedTask);
+
+    /// <summary>
+    /// Stops watching, then turns the devices off and disconnects them, once
+    /// <paramref name="inUse"/> has ended. Until then someone else is writing to them: if it
+    /// takes longer than <see cref="CloseTimeout"/>, they are left to them.
+    /// </summary>
+    public void Dispose(Task inUse)
     {
-        if (_disposed) return;
-        _disposed = true;
+        var sessions = _entries.Select(e => e.Session).ToList();
+        lock (_handOver)
+        {
+            if (_disposed) return;
+            _disposed = true;
+
+            // Connected, but not on the list yet.
+            if (_arrived != null) sessions.Add(_arrived);
+        }
 
         _watcher?.Dispose();
         _disposing.Cancel();
 
         // Together and off this thread, which only waits so long for them.
-        var closing = _entries.Select(e => Task.Run(() => CloseAndDispose(e.Session))).ToArray();
-        if (!Task.WaitAll(closing, CloseTimeout))
+        var closing = sessions.Select(session => Task.Run(async () =>
+        {
+            await Task.WhenAny(inUse).ConfigureAwait(false);   // however it ends
+            CloseAndDispose(session);
+        }));
+        if (!Task.WaitAll([.. closing, _connecting], CloseTimeout))
             Logger.Warn("Some devices did not close in time");
         _entries.Clear();
     }

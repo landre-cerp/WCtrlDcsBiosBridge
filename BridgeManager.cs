@@ -47,6 +47,12 @@ public class BridgeManager : IDisposable
     private CancellationTokenSource? _stopping;
     private Task? _loop;
 
+    /// <summary>
+    /// Ends once the bridge no longer touches the devices, which can be after
+    /// <see cref="Stop"/> has given up waiting for it.
+    /// </summary>
+    internal Task Loop => _loop ?? Task.CompletedTask;
+
     public BridgeManager()
     {
     }
