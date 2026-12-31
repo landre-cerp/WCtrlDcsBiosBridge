@@ -32,6 +32,7 @@ LED ids are saved in users' mapping files. Never rename one that has shipped.
 - Some panels stop redrawing when flooded. `Rmp32Renderer` limits itself to one frame per 250 ms, without losing the final value. Take the interval from the measured limit (see Display limits), not from a guess.
 - If the renderer caches what it sent, override `Invalidate()` to clear it and call the base. Otherwise the panel stays dark after a reset.
 - Subscribe to keys in `OnAttach`, unsubscribe in `OnDetach`.
+- If the panel keeps its last frame, override `BlankPanel()` to clear it. Otherwise the frame stays up after leaving the aircraft.
 - Key handlers run on the panel's input thread: catch and log exceptions there.
 - The renderer reads `FlightDeckState` and nothing about a specific aircraft. If data is missing, add a semantic property or a `FlightDeckSignal`, never an aircraft check.
 
