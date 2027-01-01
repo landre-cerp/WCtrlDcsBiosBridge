@@ -179,6 +179,15 @@ internal partial class A10C_Listener : AircraftListener
         RegisterUInt("AIRSPEED_NEEDLE", (ctrl, v) =>
             FlightDeck.Speed = A10C_AirspeedScale.ToKnots(v, ctrl.MaxValue));
 
+        double courseTensDrum = 0, courseUnitsDrum = 0;
+        void WatchCourse(string control, Action<double> update) => RegisterUInt(control, (ctrl, v) =>
+        {
+            update((double)v / ctrl.MaxValue);
+            FlightDeck.PltCourse = A10C_CourseCounter.ToCourse(courseTensDrum, courseUnitsDrum);
+        });
+        WatchCourse("HSI_CC_A", v => courseTensDrum = v);
+        WatchCourse("HSI_CC_B", v => courseUnitsDrum = v);
+
         // 0 is ALT, 1 ALT/HDG, 2 PATH.
         RegisterUInt("LASTE_AP_MODE", v =>
         {
