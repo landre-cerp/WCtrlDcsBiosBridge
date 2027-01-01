@@ -15,8 +15,14 @@ internal static class A10C_CourseCounter
 
     public static int ToCourse(double tensDrum, double unitsDrum)
     {
+        var units = unitsDrum * 10;
+
+        // Just before the units carry, a tens drum that turns along is as close to its next digit
+        // as the margin. The units round up to that ten on their own: it must not count twice.
+        var margin = units < 10 - 11 * Margin ? Margin : 0;
+
         // Rounded down: a tens drum that is already turning has not reached its next digit.
-        var tens = (int)Math.Floor(tensDrum * TensPerTurn + Margin);
-        return (tens * 10 + (int)Math.Round(unitsDrum * 10)) % 360;
+        var tens = (int)Math.Floor(tensDrum * TensPerTurn + margin);
+        return (tens * 10 + (int)Math.Round(units)) % 360;
     }
 }
