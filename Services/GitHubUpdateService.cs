@@ -62,16 +62,9 @@ public sealed class GitHubUpdateService
             var all = await JsonSerializer.DeserializeAsync<List<GitHubRelease>>(listStream, cancellationToken: ct);
             if (all is null) return null;
 
-            if (channel == UpdateChannel.Prerelease)
-            {
-                var pre = all.Where(r => r is { Draft: false, Prerelease: true, TagName.Length: > 0 })
-                             .OrderByDescending(r => r.TagName, Comparer<string>.Create(CompareSemVer))
-                             .FirstOrDefault();
-                if (pre is not null) return pre;
-                // If no prereleases exist, fall back to highest stable
-            }
-
-            return all.Where(r => r is { Draft: false, Prerelease: false, TagName.Length: > 0 })
+            // A prerelease build also takes stable releases, or it would never hear of the final version.
+            return all.Where(r => r is { Draft: false, TagName.Length: > 0 }
+                                  && (channel == UpdateChannel.Prerelease || !r.Prerelease))
                       .OrderByDescending(r => r.TagName, Comparer<string>.Create(CompareSemVer))
                       .FirstOrDefault();
         }
