@@ -11,7 +11,7 @@ sends it over UDP to the app. Two aircraft use that feed — see
 
 | Aircraft | What the script provides | Without it |
 | --- | --- | --- |
-| C-130J | The whole CNI-MU — DCS-BIOS carries the aircraft but not that display | The CNI-MU page stays empty; the panel lamps still work |
+| C-130J | The whole CNI-MU — DCS-BIOS carries the aircraft but not that display — the [selected values](C-130J-Setup.md#the-pap3-and-fcu-displays) on the PAP3 and the FCU, and the [clock and stopwatch](C-130J-Setup.md#the-agp32-clock) on the AGP32 | The CNI-MU page and the AGP32's clock stay empty, and the PAP3 and the FCU show the aircraft's own speed, heading and altitude; the panel lamps still work |
 | A-10C | Live wind and field elevation, pre-filled on the TAKEOFF performance page | The pages work; you type wind and elevation in by hand |
 
 The A-10C only needs it as a convenience, and only if you use the performance pages
