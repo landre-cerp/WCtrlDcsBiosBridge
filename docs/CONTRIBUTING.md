@@ -93,7 +93,7 @@ Aircraft are now driven by a single registry and detected automatically from the
 Look up the aircraft's module number in `DcsBios/dcs-bios_modules.txt` (for example: F-14 = 16) and its `_ACFT_NAME` value (use Bort, or run the program and start the aircraft in DCS — the wait screen shows the name as "unsupported").
 
 #### 2. Create a listener
-Add a class in `Aircrafts/` deriving from `AircraftListener`. You implement two methods: wire the CDU and wire the frontpanels. Use `RegisterUInt` / `RegisterStr` to resolve and register in one call — no field declarations needed for single-use outputs. (See the existing listeners in `Aircrafts/` for real examples; `F15E_Listener.cs` is the smallest.)
+Add a class in its own folder, `Aircrafts/<module>/`, deriving from `AircraftListener`. You implement two methods: wire the CDU and wire the frontpanels. Helpers several aircraft use go in `Aircrafts/Shared/`. Use `RegisterUInt` / `RegisterStr` to resolve and register in one call — no field declarations needed for single-use outputs. (See the existing listeners in `Aircrafts/` for real examples; `F15E/F15E_Listener.cs` is the smallest.)
 
 The control ids below are illustrative. Take yours from Bort or the module's JSON: an id the module does not define throws and stops the listener from starting.
 
