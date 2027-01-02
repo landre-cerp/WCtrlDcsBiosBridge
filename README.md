@@ -57,7 +57,9 @@ Contributions: Smreki F15E , Mustang038 M200C, F16C Poussedebamboo, F18 Iefi pag
 2. **Choose** your DCS folder in Saved Games, then let Argus install the latest DCS-BIOS
    > If you've relocated your Saved Games folder, Argus may not find it by itself: point it to the right one.
 
-Argus also adds the DCS-BIOS line to `Export.lua` and keeps the other lines already there. You can then skip the manual steps below.
+Argus also adds the DCS-BIOS line to `Export.lua`, so you can skip the manual steps below.
+
+> ⚠️ **DCS-BIOS already installed?** Back up `Export.lua` and any file you customized in `Scripts\DCS-BIOS` (such as `BIOSConfig.lua`) before you install or update with Argus: it replaces that whole folder, and any `Export.lua` line that mentions DCS-BIOS. Afterwards, put your settings back and check that `Export.lua` has the DCS-BIOS line and your other exports. Argus does not add a missing line when DCS-BIOS is already up to date.
 
 #### Manually
 
