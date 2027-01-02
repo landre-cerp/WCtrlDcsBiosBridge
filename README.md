@@ -13,7 +13,7 @@ This desktop application bridges DCS World with some of the WinCtrl hardware, en
 
 ## Quick Start
 
-1. **Install DCS-BIOS** (see detailed instructions below)
+1. **Install DCS-BIOS**, most easily with [Argus](https://github.com/DCS-Skunkworks/argus) (see detailed instructions below)
 2. **Download using the [release](https://github.com/landre-cerp/WCtrlDcsBiosBridge/releases) assets / zip file. and extract** this application to your preferred folder
 3. **Connect** your WinCtrl devices. You can plug and unplug them at any time, even while the bridge is running
 4. Configure the DCS-BIOS json folder (auto-detected in most cases)
@@ -48,6 +48,18 @@ Contributions: Smreki F15E , Mustang038 M200C, F16C Poussedebamboo, F18 Iefi pag
 ## Installation
 
 ### DCS-BIOS Setup
+
+#### With Argus (recommended)
+
+[Argus](https://github.com/DCS-Skunkworks/argus) is the DCS-BIOS team's own tool to install and update DCS-BIOS.
+
+1. **Download** `argus-installer-<version>.exe` from its [latest release](https://github.com/DCS-Skunkworks/argus/releases/latest) and run it
+2. **Choose** your DCS folder in Saved Games, then let Argus install the latest DCS-BIOS
+   > If you've relocated your Saved Games folder, Argus may not find it by itself: point it to the right one.
+
+Argus also adds the DCS-BIOS line to `Export.lua` and keeps the other lines already there. You can then skip the manual steps below.
+
+#### Manually
 
 1. **Download** DCS-BIOS [v0.11.9](https://github.com/DCS-Skunkworks/dcs-bios/releases/tag/v0.11.9) or later:
    - Standard: https://github.com/DCS-Skunkworks/dcs-bios/releases
