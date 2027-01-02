@@ -17,7 +17,7 @@ Never guess a DCS-BIOS control id. `RegisterUInt`, `RegisterStr` and `Resolve*` 
 ## New aircraft
 
 1. **Module id**: look it up in `DcsBios/dcs-bios_modules.txt`. For a variant DCS-BIOS files under another module, give it its own registry id and set `DcsBiosModuleId` (see `F14BU`).
-2. **Listener** in `Aircrafts/`, deriving from `AircraftListener`. `F15E_Listener.cs` is the smallest, `FA18C/` is a good multi-page example.
+2. **Listener** in its own folder, `Aircrafts/<module>/`, deriving from `AircraftListener`; helpers several aircraft use go in `Aircrafts/Shared/`. `F15E/F15E_Listener.cs` is the smallest, `FA18C/` is a good multi-page example.
 3. **Descriptor** in `AircraftRegistry.cs`, added to `All`. Names match on prefix, in list order: a variant (`F-14BU`) goes before its base (`F-14B`).
 4. **LED defaults** in `LedDefaults.cs`, keyed by the DCS-BIOS module id.
 5. **Docs**: `docs/Aircraft.md` and the README's supported list.
