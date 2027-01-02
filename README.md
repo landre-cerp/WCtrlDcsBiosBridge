@@ -51,15 +51,9 @@ Contributions: Smreki F15E , Mustang038 M200C, F16C Poussedebamboo, F18 Iefi pag
 
 #### With Argus (recommended)
 
-[Argus](https://github.com/DCS-Skunkworks/argus) is the DCS-BIOS team's own tool to install and update DCS-BIOS.
+[Argus](https://github.com/DCS-Skunkworks/argus) is the DCS-BIOS team's own tool to install and update DCS-BIOS: follow the instructions on its page.
 
-1. **Download** `argus-installer-<version>.exe` from its [latest release](https://github.com/DCS-Skunkworks/argus/releases/latest) and run it
-2. **Choose** your DCS folder in Saved Games, then let Argus install the latest DCS-BIOS
-   > If you've relocated your Saved Games folder, Argus may not find it by itself: point it to the right one.
-
-Argus also adds the DCS-BIOS line to `Export.lua`, so you can skip the manual steps below.
-
-> ⚠️ **DCS-BIOS already installed?** Back up `Export.lua` and any file you customized in `Scripts\DCS-BIOS` (such as `BIOSConfig.lua`) before you install or update with Argus: it replaces that whole folder, and any `Export.lua` line that mentions DCS-BIOS. Afterwards, put your settings back and check that `Export.lua` has the DCS-BIOS line and your other exports. Argus does not add a missing line when DCS-BIOS is already up to date.
+> ⚠️ If DCS-BIOS is already installed, back up `Export.lua` and your custom DCS-BIOS settings first.
 
 #### Manually
 
